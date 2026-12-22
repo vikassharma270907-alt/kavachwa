@@ -7,30 +7,17 @@ from typing import Any
 
 from app.models import AgentAuditLog, Escalation, NdrEvent, Order, UpiLink, utcnow
 
-_VALID_PROOF_TYPES = {
+# Proof a courier dispute desk can verify. A typed buyer statement alone is not
+# enough: Shiprocket accepts a timestamped WhatsApp confirmation or an audio
+# recording as dispute evidence, so we require media-backed proof.
+VERIFIABLE_PROOF_TYPES = {
     "CALL_LOG_SCREENSHOT",
     "VISION_SCREENSHOT",
     "SMS_SCREENSHOT",
     "VOICE_NOTE",
-    "WHATSAPP_TEXT",
+    "CALL_RECORDING",
 }
-
-_PROOF_KEYWORDS = (
-    "call",
-    "sms",
-    "screenshot",
-    "log",
-    "missed",
-    "incoming",
-    "voice",
-    "audio",
-    "vision",
-    "no courier",
-    "nobody",
-    "nahi",
-    "zero",
-    "0 ",
-)
+MIN_PROOF_SUMMARY_CHARS = 12
 
 
 def mask_phone_dpdp(phone: str | None) -> str:
@@ -70,22 +57,16 @@ def validate_fake_ndr_evidence(
 
     summary = (proof_summary or "").strip()
     ptype = (proof_type or "").strip().upper()
-    summary_lower = summary.lower()
 
-    has_valid_type = ptype in _VALID_PROOF_TYPES
-    has_substantive_text = len(summary) >= 12 and any(
-        kw in summary_lower for kw in _PROOF_KEYWORDS
-    )
-
-    if has_valid_type and len(summary) >= 12:
+    if ptype in VERIFIABLE_PROOF_TYPES and len(summary) >= MIN_PROOF_SUMMARY_CHARS:
         return True, "VERIFIED", f"Verified {ptype} evidence attached ({len(summary)} chars)."
-    if has_substantive_text:
-        return True, "VERIFIED", f"Substantive buyer/vision proof summary verified ({len(summary)} chars)."
 
+    missing = "proof type" if ptype not in VERIFIABLE_PROOF_TYPES else "proof summary"
     return (
         False,
         "NEEDS_HUMAN_PROOF",
-        "Fake-attempt dispute blocked by Evidence Gate: missing call-log/SMS screenshot or voice proof.",
+        "Fake-attempt dispute blocked by Evidence Gate: no call-log/SMS screenshot or voice "
+        f"proof ({missing} missing or unverifiable: '{ptype or 'NONE'}').",
     )
 
 
@@ -193,6 +174,7 @@ def build_evidence_pack(
                 "proof_type": n.proof_type,
                 "proof_summary": n.proof_summary,
                 "courier_api_status": n.courier_api_status,
+                "dispute_ticket_id": n.dispute_ticket_id,
             }
             for n in ndr_events
         ],
@@ -234,6 +216,9 @@ def summarize_guardrails(audit_logs: list[AgentAuditLog]) -> dict[str, Any]:
         "rto_direct_loss_inr": 215,
         "dpdp_masking_enabled": True,
         "sunday_auto_shift_enabled": True,
+        "opt_outs_honoured": 0,
+        "duplicate_webhooks_ignored": 0,
+        "sla_breaches_alerted": 0,
     }
     for log in audit_logs:
         if log.step_name == "EVIDENCE_GATE_BLOCKED":
@@ -244,4 +229,10 @@ def summarize_guardrails(audit_logs: list[AgentAuditLog]) -> dict[str, Any]:
             counts["duplicate_cod_caught"] += 1
         elif log.step_name == "UPI_PAYMENT_CONFIRMED":
             counts["hmac_payments_verified"] += 1
+        elif log.step_name == "BUYER_OPTED_OUT":
+            counts["opt_outs_honoured"] += 1
+        elif log.step_name == "WEBHOOK_DUPLICATE_IGNORED":
+            counts["duplicate_webhooks_ignored"] += 1
+        elif log.step_name == "ESCALATION_SLA_BREACHED":
+            counts["sla_breaches_alerted"] += 1
     return counts

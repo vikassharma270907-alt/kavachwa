@@ -1,14 +1,43 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { BarChart3, CheckCircle2, LayoutDashboard, Shield, Sparkles, XCircle } from 'lucide-react';
-import { EMPTY_STATE, downloadEvidencePack, fetchDashboardState, getStreamUrl, postAction } from './api';
+import type { KeyboardEvent as ReactKeyboardEvent } from 'react';
+import { BarChart3, CheckCircle2, LayoutDashboard, MessageCircle, Shield, XCircle } from 'lucide-react';
+import {
+  EMPTY_STATE,
+  downloadEvidencePack,
+  fetchDashboardState,
+  getStreamUrl,
+  normalizeState,
+  postAction,
+} from './api';
 import { AnalyticsRoiTab } from './components/AnalyticsRoiTab';
+import { BuyerJourney } from './components/BuyerJourney';
+import { ComplianceStrip } from './components/ComplianceStrip';
 import { DecisionTrail } from './components/DecisionTrail';
 import { DemoSimulator } from './components/DemoSimulator';
 import { EscalationDossier } from './components/EscalationDossier';
 import { KpiStrip } from './components/KpiStrip';
+import { PanelErrorBoundary } from './components/PanelErrorBoundary';
 import type { DashboardState, SseUpdateEvent } from './types';
 
-type TabKey = 'control-tower' | 'analytics';
+type TabKey = 'control-tower' | 'journey' | 'analytics';
+
+const TABS: Array<{ key: TabKey; label: string; icon: typeof LayoutDashboard }> = [
+  { key: 'control-tower', label: 'Control tower', icon: LayoutDashboard },
+  { key: 'journey', label: 'Buyer journey', icon: MessageCircle },
+  { key: 'analytics', label: 'Analytics and ROI', icon: BarChart3 },
+];
+
+const SCENE_LABELS: Record<string, string> = {
+  'cod-shield': 'COD shield',
+  'silent-buyer': 'Silent buyer follow-ups',
+  'ndr-rescue': 'Fake-NDR rescue',
+  'resolve-deliver': 'Human review and delivery',
+  guardrails: 'Guardrails',
+};
+
+// The full demo takes about 40 s at pace 1; this only releases the button if the
+// completion event is lost.
+const DEMO_SAFETY_RELEASE_MS = 150_000;
 
 interface ToastMessage {
   id: number;
@@ -16,22 +45,45 @@ interface ToastMessage {
   text: string;
 }
 
+interface SceneProgress {
+  scene: string;
+  index: number;
+  total: number;
+}
+
+function initialTab(): TabKey {
+  const tab = new URLSearchParams(window.location.search).get('tab');
+  return tab === 'journey' || tab === 'analytics' ? tab : 'control-tower';
+}
+
+/** Optional ?pace= query value (0–10) to slow the scripted demo down for recordings. */
+function demoPaceParam(): string | null {
+  const raw = new URLSearchParams(window.location.search).get('pace');
+  if (raw === null) return null;
+  const pace = Number(raw);
+  return Number.isFinite(pace) && pace >= 0 && pace <= 10 ? String(pace) : null;
+}
+
 export default function App() {
-  const [activeTab, setActiveTab] = useState<TabKey>('control-tower');
+  const [activeTab, setActiveTab] = useState<TabKey>(initialTab);
   const [state, setState] = useState<DashboardState>(EMPTY_STATE);
+  const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
   const [sseConnected, setSseConnected] = useState(false);
   const [activeAction, setActiveAction] = useState<string | null>(null);
   const [demoRunning, setDemoRunning] = useState(false);
+  const [sceneProgress, setSceneProgress] = useState<SceneProgress | null>(null);
   const [toast, setToast] = useState<ToastMessage | null>(null);
   const [lastError, setLastError] = useState<string | null>(null);
 
   const toastTimerRef = useRef<number | null>(null);
   const demoTimerRef = useRef<number | null>(null);
+  const refreshTimerRef = useRef<number | null>(null);
+  // While the scripted demo runs, the Buyer journey follows the order each scene is about,
+  // until the operator picks an order by hand.
+  const followLiveRef = useRef(true);
 
   const showToast = useCallback((kind: ToastMessage['kind'], text: string) => {
-    if (toastTimerRef.current) {
-      window.clearTimeout(toastTimerRef.current);
-    }
+    if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
     setToast({ id: Date.now(), kind, text });
     toastTimerRef.current = window.setTimeout(() => {
       setToast(null);
@@ -41,16 +93,53 @@ export default function App() {
 
   const refreshState = useCallback(async () => {
     try {
-      const fresh = await fetchDashboardState();
-      setState(fresh);
+      setState(await fetchDashboardState());
       setLastError(null);
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Unable to reach backend';
-      setLastError(msg);
+      setLastError(err instanceof Error ? err.message : 'Unable to reach the backend');
     }
   }, []);
 
-  // Initial fetch + SSE live stream with automatic reconnect
+  /** Coalesce bursts of audit-log events into one state fetch. */
+  const scheduleRefresh = useCallback(() => {
+    if (refreshTimerRef.current) window.clearTimeout(refreshTimerRef.current);
+    refreshTimerRef.current = window.setTimeout(() => {
+      refreshTimerRef.current = null;
+      void refreshState();
+    }, 500);
+  }, [refreshState]);
+
+  /** Release the demo controls even if the completion event never arrives. */
+  const armDemoSafety = useCallback(() => {
+    if (demoTimerRef.current) window.clearTimeout(demoTimerRef.current);
+    demoTimerRef.current = window.setTimeout(() => {
+      demoTimerRef.current = null;
+      setDemoRunning(false);
+      setSceneProgress(null);
+      void refreshState();
+    }, DEMO_SAFETY_RELEASE_MS);
+  }, [refreshState]);
+
+  const finishDemo = useCallback(
+    (snapshot: DashboardState | null) => {
+      setDemoRunning(false);
+      setSceneProgress(null);
+      if (demoTimerRef.current) {
+        window.clearTimeout(demoTimerRef.current);
+        demoTimerRef.current = null;
+      }
+      const compliance = snapshot?.compliance;
+      showToast(
+        'success',
+        compliance
+          ? `Demo complete. ${compliance.met} of ${compliance.total} submission checks met.`
+          : 'Demo complete.',
+      );
+    },
+    [showToast],
+  );
+
+  // Initial fetch plus the SSE stream, with automatic reconnect.
   useEffect(() => {
     void refreshState();
 
@@ -58,68 +147,66 @@ export default function App() {
     let reconnectTimer: number | null = null;
     let cancelled = false;
 
-    const connect = () => {
+    const handlePayload = (raw: string) => {
       if (cancelled) return;
-      if (source) {
-        source.close();
-        source = null;
+      let event: SseUpdateEvent;
+      try {
+        event = JSON.parse(raw) as SseUpdateEvent;
+      } catch {
+        scheduleRefresh();
+        return;
       }
 
+      const snapshot = event.state ? normalizeState(event.state) : null;
+      if (snapshot) {
+        if (refreshTimerRef.current) {
+          window.clearTimeout(refreshTimerRef.current);
+          refreshTimerRef.current = null;
+        }
+        setState(snapshot);
+      } else if (event.log) {
+        const incoming = event.log;
+        setState((prev) =>
+          prev.audit_logs.some((l) => l.id === incoming.id)
+            ? prev
+            : { ...prev, audit_logs: [incoming, ...prev.audit_logs] },
+        );
+        scheduleRefresh();
+      } else if (event.type !== 'scene_start' && event.type !== 'scene_complete') {
+        scheduleRefresh();
+      }
+
+      if (event.type === 'scene_start') {
+        const scene = String(event.scene ?? '');
+        // A demo started from another tab or a script still shows its progress here.
+        setDemoRunning(true);
+        armDemoSafety();
+        setSceneProgress({ scene, index: Number(event.index ?? 0), total: Number(event.total ?? 0) });
+        const focus = typeof event.order_id === 'string' ? event.order_id : null;
+        if (focus && followLiveRef.current) setSelectedOrderId(focus);
+      }
+      if (event.type === 'full_demo_complete') {
+        finishDemo(snapshot);
+      }
+    };
+
+    const connect = () => {
+      if (cancelled) return;
+      source?.close();
       source = new EventSource(getStreamUrl());
-
       source.onopen = () => {
-        if (!cancelled) {
-          setSseConnected(true);
-          setLastError(null);
-        }
-      };
-
-      const handlePayload = (raw: string) => {
         if (cancelled) return;
-        try {
-          const event = JSON.parse(raw) as SseUpdateEvent;
-          if (event.state) {
-            setState(event.state);
-          } else if (event.log) {
-            setState((prev) => {
-              const incoming = event.log!;
-              const exists = prev.audit_logs.some((l) => l.id === incoming.id);
-              const nextLogs = exists ? prev.audit_logs : [incoming, ...prev.audit_logs];
-              return { ...prev, audit_logs: nextLogs };
-            });
-            void refreshState();
-          } else {
-            void refreshState();
-          }
-
-          if (event.type === 'full_demo_complete' || event.type === 'demo_complete') {
-            setDemoRunning(false);
-            if (demoTimerRef.current) {
-              window.clearTimeout(demoTimerRef.current);
-              demoTimerRef.current = null;
-            }
-            showToast('success', 'Full 6-step autonomous demo complete.');
-          }
-        } catch {
-          void refreshState();
-        }
+        setSseConnected(true);
+        setLastError(null);
       };
-
-      source.addEventListener('update', (e) => {
-        handlePayload((e as MessageEvent<string>).data);
-      });
-
-      source.onmessage = (e) => {
-        handlePayload(e.data);
-      };
-
+      // The backend names every event "update"; unnamed messages are handled too.
+      source.addEventListener('update', (e) => handlePayload((e as MessageEvent<string>).data));
+      source.onmessage = (e: MessageEvent<string>) => handlePayload(e.data);
       source.onerror = () => {
         if (cancelled) return;
         setSseConnected(false);
-        if (source) {
-          source.close();
-          source = null;
-        }
+        source?.close();
+        source = null;
         reconnectTimer = window.setTimeout(connect, 2500);
       };
     };
@@ -128,63 +215,66 @@ export default function App() {
 
     return () => {
       cancelled = true;
-      if (source) source.close();
+      source?.close();
       if (reconnectTimer) window.clearTimeout(reconnectTimer);
       if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
       if (demoTimerRef.current) window.clearTimeout(demoTimerRef.current);
+      if (refreshTimerRef.current) window.clearTimeout(refreshTimerRef.current);
     };
-  }, [refreshState, showToast]);
+  }, [refreshState, scheduleRefresh, finishDemo, armDemoSafety]);
 
   const handleSimulatorTrigger = useCallback(
     async (actionKey: string, endpoint: string, label: string) => {
+      const isFullDemo = actionKey === 'full-demo';
       setActiveAction(actionKey);
-      if (actionKey === 'full-demo') {
+      if (isFullDemo) {
         setDemoRunning(true);
+        followLiveRef.current = true;
       }
 
-      try {
-        await postAction(endpoint);
-        showToast(
-          actionKey === 'full-demo' ? 'info' : 'success',
-          actionKey === 'full-demo'
-            ? '6-step demo running — watch SSE events stream live.'
-            : `${label} executed.`,
-        );
-        await refreshState();
+      const pace = isFullDemo ? demoPaceParam() : null;
+      const url = pace === null ? endpoint : `${endpoint}${endpoint.includes('?') ? '&' : '?'}pace=${pace}`;
 
-        if (actionKey === 'full-demo') {
-          if (demoTimerRef.current) window.clearTimeout(demoTimerRef.current);
-          // Safety release in case SSE event omits explicit completion marker
-          demoTimerRef.current = window.setTimeout(() => {
-            setDemoRunning(false);
-            void refreshState();
-          }, 11500);
-        }
+      try {
+        await postAction(url);
+        showToast(isFullDemo ? 'info' : 'success', isFullDemo ? 'Full demo running. Events stream in live.' : `${label}.`);
+        await refreshState();
+        if (isFullDemo) armDemoSafety();
       } catch (err) {
-        const msg = err instanceof Error ? err.message : 'Action failed';
-        showToast('error', `${label}: ${msg}`);
-        if (actionKey === 'full-demo') {
+        showToast('error', `${label}: ${err instanceof Error ? err.message : 'action failed'}`);
+        if (isFullDemo) {
           setDemoRunning(false);
+          setSceneProgress(null);
         }
       } finally {
         setActiveAction(null);
       }
     },
-    [refreshState, showToast],
+    [refreshState, showToast, armDemoSafety],
   );
+
+  const openOrder = useCallback((orderId: string) => {
+    followLiveRef.current = false;
+    setSelectedOrderId(orderId);
+    setActiveTab('journey');
+  }, []);
+
+  const selectOrder = useCallback((orderId: string) => {
+    followLiveRef.current = false;
+    setSelectedOrderId(orderId);
+  }, []);
 
   const handleResolveEscalation = useCallback(
     async (escalationId: number, resolutionAction: string) => {
       try {
         await postAction(`/api/v1/dashboard/escalations/${escalationId}/resolve`, {
           resolution_action: resolutionAction,
-          operator_note: 'Verified Vision AI proof & Voice transcript from Control Tower.',
+          operator_note: 'Reviewed the handoff brief and evidence in the KavachWA control tower.',
         });
-        showToast('success', `Escalation ESC-${escalationId} resolved (${resolutionAction}).`);
+        showToast('success', `ESC-${escalationId} resolved (${resolutionAction.toLowerCase().replace(/_/g, ' ')}).`);
         await refreshState();
       } catch (err) {
-        const msg = err instanceof Error ? err.message : 'Unable to resolve escalation';
-        showToast('error', msg);
+        showToast('error', err instanceof Error ? err.message : 'Unable to resolve the escalation');
       }
     },
     [refreshState, showToast],
@@ -195,158 +285,202 @@ export default function App() {
       try {
         const digest = await downloadEvidencePack(orderId);
         const shortHash = digest ? ` (SHA-256 ${digest.slice(0, 10)}…)` : '';
-        showToast('success', `Downloaded DPDP-masked evidence pack for ${orderId}${shortHash}`);
+        showToast('success', `Downloaded the masked evidence pack for ${orderId}${shortHash}.`);
       } catch (err) {
-        const msg = err instanceof Error ? err.message : 'Download failed';
-        showToast('error', msg);
+        showToast('error', err instanceof Error ? err.message : 'Download failed');
       }
     },
     [showToast],
   );
 
+  const handleTabKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return;
+    event.preventDefault();
+    const current = TABS.findIndex((t) => t.key === activeTab);
+    const step = event.key === 'ArrowRight' ? 1 : -1;
+    const next = TABS[(current + step + TABS.length) % TABS.length];
+    setActiveTab(next.key);
+    document.getElementById(`tab-${next.key}`)?.focus();
+  };
+
   const kippsInboxUrl =
     typeof state.config?.kipps_inbox_url === 'string' && state.config.kipps_inbox_url.trim()
       ? state.config.kipps_inbox_url
       : 'https://app.kipps.ai/inbox';
+  const crmMode = state.config?.kipps_crm_mode === 'live' ? 'live' : 'mock';
 
   return (
     <div className="h-screen w-screen overflow-hidden bg-[#0B1120] text-[#F8FAFC] flex flex-col">
-      {/* Top Header Bar */}
-      <header className="shrink-0 h-14 px-4 border-b border-borderSubtle bg-[#0D1424]/95 backdrop-blur flex items-center justify-between gap-4">
-        {/* Brand */}
+      <header className="shrink-0 h-14 px-4 border-b border-borderSubtle bg-[#0D1424] flex items-center justify-between gap-4">
         <div className="flex items-center gap-3 min-w-0">
           <div className="h-8 w-8 rounded-lg border border-[#10B981]/35 bg-[#10B981]/12 flex items-center justify-center text-[#10B981] shrink-0">
-            <Shield className="h-4.5 w-4.5" strokeWidth={2} />
+            <Shield className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
           </div>
           <div className="min-w-0">
-            <div className="flex items-center gap-2">
-              <h1 className="text-sm font-bold tracking-tight text-[#F8FAFC] leading-none">
-                KavachWA
-              </h1>
-              <span className="hidden sm:inline-flex items-center rounded border border-[#38BDF8]/30 bg-[#38BDF8]/10 px-1.5 py-0.5 text-[9.5px] font-mono font-semibold text-[#38BDF8] leading-none">
-                CONTROL TOWER
-              </span>
-            </div>
-            <p className="text-[11px] text-[#94A3B8] truncate leading-tight mt-0.5">
-              COD RTO Shield &amp; Fake-NDR Rescue · Track 02/03
+            <h1 className="text-sm font-semibold text-[#F8FAFC] leading-none">KavachWA</h1>
+            <p className="text-[11px] text-[#94A3B8] truncate leading-tight mt-1">
+              COD RTO shield and fake-NDR rescue on Kipps WhatsApp
             </p>
           </div>
         </div>
 
-        {/* Center 2-Tab Switcher */}
-        <nav
-          aria-label="Primary Views"
+        <div
+          role="tablist"
+          aria-label="Views"
+          onKeyDown={handleTabKeyDown}
           className="flex items-center gap-1 rounded-lg border border-borderSubtle bg-[#111827] p-1 shrink-0"
         >
-          <button
-            type="button"
-            onClick={() => setActiveTab('control-tower')}
-            className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
-              activeTab === 'control-tower'
-                ? 'bg-[#162033] text-[#F8FAFC] border border-[#38BDF8]/30 shadow-sm'
-                : 'text-[#94A3B8] hover:text-[#F8FAFC] border border-transparent'
-            }`}
-          >
-            <LayoutDashboard className="h-3.5 w-3.5" />
-            <span>Control Tower</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab('analytics')}
-            className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
-              activeTab === 'analytics'
-                ? 'bg-[#162033] text-[#F8FAFC] border border-[#38BDF8]/30 shadow-sm'
-                : 'text-[#94A3B8] hover:text-[#F8FAFC] border border-transparent'
-            }`}
-          >
-            <BarChart3 className="h-3.5 w-3.5" />
-            <span>Analytics &amp; ROI</span>
-          </button>
-        </nav>
+          {TABS.map(({ key, label, icon: Icon }) => {
+            const selected = activeTab === key;
+            return (
+              <button
+                key={key}
+                id={`tab-${key}`}
+                type="button"
+                role="tab"
+                aria-selected={selected}
+                aria-controls={`panel-${key}`}
+                tabIndex={selected ? 0 : -1}
+                onClick={() => setActiveTab(key)}
+                className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#38BDF8] ${
+                  selected
+                    ? 'bg-[#162033] text-[#F8FAFC] border border-[#38BDF8]/30'
+                    : 'text-[#94A3B8] hover:text-[#F8FAFC] border border-transparent'
+                }`}
+              >
+                <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>{label}</span>
+              </button>
+            );
+          })}
+        </div>
 
-        {/* Right Telemetry Badges */}
         <div className="flex items-center gap-2 shrink-0">
-          <div className="hidden md:inline-flex items-center gap-1.5 rounded-full border border-[#10B981]/30 bg-[#10B981]/10 px-2.5 py-1 text-[10.5px] font-mono font-medium text-[#6EE7B7] tabular-nums">
-            <Sparkles className="h-3 w-3 text-[#10B981]" />
-            <span>≥435 / 1,000 cr protected</span>
-          </div>
-
+          {demoRunning && (
+            <div
+              role="status"
+              className="hidden lg:inline-flex items-center gap-1.5 rounded-full border border-[#10B981]/30 bg-[#10B981]/10 px-2.5 py-1 text-[11px] font-medium text-[#6EE7B7] tabular-nums"
+            >
+              {sceneProgress
+                ? `Scene ${sceneProgress.index} of ${sceneProgress.total}: ${SCENE_LABELS[sceneProgress.scene] ?? sceneProgress.scene}`
+                : 'Starting the demo…'}
+            </div>
+          )}
           <div
-            className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10.5px] font-mono font-semibold tracking-wide ${
+            className="hidden md:inline-flex items-center gap-1.5 rounded-full border border-borderSubtle bg-[#111827] px-2.5 py-1 text-[11px] font-medium text-[#CBD5E1]"
+            title={
+              crmMode === 'live'
+                ? 'Contact upserts are written to the Kipps Contacts API for allowlisted phones.'
+                : 'Contact upserts are recorded locally with the exact payload the Kipps Contacts API receives.'
+            }
+          >
+            Kipps CRM: {crmMode}
+          </div>
+          <div
+            className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium ${
               sseConnected
                 ? 'border-[#10B981]/35 bg-[#10B981]/12 text-[#34D399]'
                 : 'border-[#F59E0B]/35 bg-[#F59E0B]/12 text-[#FBBF24]'
             }`}
-            title={lastError ? `Backend error: ${lastError}` : 'Real-time Server-Sent Events stream'}
+            title={lastError ? `Backend error: ${lastError}` : 'Server-sent events stream'}
           >
-            <span
-              className={`h-2 w-2 rounded-full ${
-                sseConnected ? 'bg-[#10B981] live-dot-pulse' : 'bg-[#F59E0B]'
-              }`}
-            />
-            <span>{sseConnected ? 'LIVE SSE' : 'RECONNECTING'}</span>
+            <span className={`h-2 w-2 rounded-full ${sseConnected ? 'bg-[#10B981]' : 'bg-[#F59E0B]'}`} aria-hidden="true" />
+            <span>{sseConnected ? 'Live' : 'Reconnecting'}</span>
           </div>
         </div>
       </header>
 
-      {/* Main Content Area — Single-screen 16:9 fit */}
       <main className="flex-1 min-h-0 p-3 flex flex-col gap-3 overflow-hidden">
-        {activeTab === 'control-tower' ? (
-          <>
-            {/* Zone 1: Top KPI Strip */}
-            <KpiStrip kpis={state.kpis} />
-
-            {/* Zones 2, 3, 4: Simulator | Decision Trail | Escalation Dossier */}
+        {activeTab === 'control-tower' && (
+          <div
+            id="panel-control-tower"
+            role="tabpanel"
+            aria-labelledby="tab-control-tower"
+            className="flex-1 min-h-0 flex flex-col gap-3"
+          >
+            <PanelErrorBoundary name="KPI strip">
+              <KpiStrip kpis={state.kpis} crmMode={crmMode} />
+              <ComplianceStrip compliance={state.compliance} />
+            </PanelErrorBoundary>
             <div className="flex-1 min-h-0 grid grid-cols-12 gap-3 overflow-hidden">
               <div className="col-span-12 lg:col-span-3 min-h-0 h-full overflow-hidden">
-                <DemoSimulator
-                  orders={state.orders}
-                  activeAction={activeAction}
-                  demoRunning={demoRunning}
-                  onTrigger={handleSimulatorTrigger}
-                />
+                <PanelErrorBoundary name="Demo simulator">
+                  <DemoSimulator
+                    orders={state.orders}
+                    activeAction={activeAction}
+                    demoRunning={demoRunning}
+                    onTrigger={handleSimulatorTrigger}
+                    onOpenOrder={openOrder}
+                  />
+                </PanelErrorBoundary>
               </div>
-
               <div className="col-span-12 lg:col-span-5 min-h-0 h-full overflow-hidden">
-                <DecisionTrail logs={state.audit_logs} />
+                <PanelErrorBoundary name="Decision trail">
+                  <DecisionTrail logs={state.audit_logs} />
+                </PanelErrorBoundary>
               </div>
-
               <div className="col-span-12 lg:col-span-4 min-h-0 h-full overflow-hidden">
-                <EscalationDossier
-                  escalations={state.escalations}
-                  ndrEvents={state.ndr_events}
-                  auditLogs={state.audit_logs}
-                  kippsInboxUrl={kippsInboxUrl}
-                  onResolveEscalation={handleResolveEscalation}
-                  onDownloadEvidence={handleDownloadEvidence}
-                />
+                <PanelErrorBoundary name="Human handoff queue">
+                  <EscalationDossier
+                    escalations={state.escalations}
+                    ndrEvents={state.ndr_events}
+                    auditLogs={state.audit_logs}
+                    kippsInboxUrl={kippsInboxUrl}
+                    onResolveEscalation={handleResolveEscalation}
+                    onDownloadEvidence={handleDownloadEvidence}
+                  />
+                </PanelErrorBoundary>
               </div>
             </div>
-          </>
-        ) : (
-          <div className="flex-1 min-h-0 overflow-hidden">
-            <AnalyticsRoiTab heatmap={state.pincode_heatmap} />
+          </div>
+        )}
+
+        {activeTab === 'journey' && (
+          <div
+            id="panel-journey"
+            role="tabpanel"
+            aria-labelledby="tab-journey"
+            className="flex-1 min-h-0 flex flex-col gap-3"
+          >
+            <ComplianceStrip compliance={state.compliance} />
+            <div className="flex-1 min-h-0">
+              <PanelErrorBoundary name="Buyer journey">
+                <BuyerJourney state={state} selectedOrderId={selectedOrderId} onSelectOrder={selectOrder} />
+              </PanelErrorBoundary>
+            </div>
+          </div>
+        )}
+
+        {activeTab === 'analytics' && (
+          <div id="panel-analytics" role="tabpanel" aria-labelledby="tab-analytics" className="flex-1 min-h-0 overflow-hidden">
+            <PanelErrorBoundary name="Analytics">
+              <AnalyticsRoiTab
+                heatmap={state.pincode_heatmap}
+                courierScorecard={state.courier_scorecard}
+                kpis={state.kpis}
+              />
+            </PanelErrorBoundary>
           </div>
         )}
       </main>
 
-      {/* Non-intrusive bottom-right progress/action toast */}
       {toast && (
         <div
+          key={toast.id}
           role="status"
           aria-live="polite"
-          className={`fixed bottom-4 right-4 z-50 flex items-center gap-2 rounded-lg border px-3.5 py-2.5 text-xs font-medium shadow-xl backdrop-blur ${
+          className={`fixed bottom-4 right-4 z-50 flex items-center gap-2 rounded-lg border px-3.5 py-2.5 text-xs font-medium shadow-xl toast-enter ${
             toast.kind === 'error'
-              ? 'border-[#F43F5E]/40 bg-[#1F1218]/95 text-[#FDA4AF]'
+              ? 'border-[#F43F5E]/40 bg-[#1F1218] text-[#FDA4AF]'
               : toast.kind === 'success'
-                ? 'border-[#10B981]/40 bg-[#0B1F19]/95 text-[#6EE7B7]'
-                : 'border-[#38BDF8]/40 bg-[#0D1A2B]/95 text-[#7DD3FC]'
+                ? 'border-[#10B981]/40 bg-[#0B1F19] text-[#6EE7B7]'
+                : 'border-[#38BDF8]/40 bg-[#0D1A2B] text-[#7DD3FC]'
           }`}
         >
           {toast.kind === 'error' ? (
-            <XCircle className="h-4 w-4 text-[#F43F5E] shrink-0" />
+            <XCircle className="h-4 w-4 text-[#F43F5E] shrink-0" aria-hidden="true" />
           ) : (
-            <CheckCircle2 className="h-4 w-4 text-[#10B981] shrink-0" />
+            <CheckCircle2 className="h-4 w-4 text-[#10B981] shrink-0" aria-hidden="true" />
           )}
           <span>{toast.text}</span>
         </div>

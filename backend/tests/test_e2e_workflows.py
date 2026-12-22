@@ -161,7 +161,7 @@ def test_upi_discount_guardrail_and_hmac(client: TestClient) -> None:
     )
     assert bad_resp.status_code == 401
 
-    # Valid signature -> HTTP 200 & PREPAID_CONVERTED + ₹215 saved
+    # Valid signature -> HTTP 200 & PREPAID_CONVERTED; expected (not yet realized) saving
     good_resp = client.post(
         "/api/v1/webhooks/razorpay",
         content=raw_body,
@@ -176,7 +176,11 @@ def test_upi_discount_guardrail_and_hmac(client: TestClient) -> None:
     assert good_body["status"] == "PREPAID_CONVERTED"
     assert good_body["payment_mode"] == "PREPAID_CONVERTED"
     assert good_body["awb_code"] is not None
-    assert good_body["rupees_saved_delta"] == 215
+    # HIGH tier: ₹215 × (40% COD RTO − 2.5% prepaid RTO) ≈ ₹81 expected loss avoided
+    assert good_body["expected_savings_inr"] == 81
+    state = client.get("/api/v1/dashboard/state").json()
+    assert state["kpis"]["avoidable_freight_saved_inr"] == 0  # realized only on delivery or cancel
+    assert state["kpis"]["expected_freight_protected_inr"] == 81
 
 
 def test_ndr_sunday_shift_and_fake_proof(client: TestClient) -> None:

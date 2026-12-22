@@ -1,4 +1,5 @@
 export type OrderStatus =
+  | 'NEW'
   | 'HOLD_PENDING_VERIFY'
   | 'CONFIRMED_COD'
   | 'PREPAID_CONVERTED'
@@ -7,6 +8,7 @@ export type OrderStatus =
   | 'NDR_ACTIVE'
   | 'REATTEMPT_SCHEDULED'
   | 'ESCALATED_HUMAN'
+  | 'DELIVERED'
   | 'RTO_CONFIRMED'
   | string;
 
@@ -20,11 +22,14 @@ export type AuditChannel =
   | 'VOICE_AI'
   | 'RAZORPAY'
   | 'COURIER'
+  | 'KIPPS_CRM'
+  | 'FOLLOW_UP'
   | string;
 
 export interface DashboardKpis {
   orders_screened: number;
   avoidable_freight_saved_inr: number;
+  expected_freight_protected_inr: number;
   cod_to_upi_converted_pct: number;
   prepaid_converted_count: number;
   fake_ndrs_disputed: number;
@@ -32,6 +37,13 @@ export interface DashboardKpis {
   proactive_pings_sent: number;
   active_holds: number;
   escalations_open: number;
+  followups_sent: number;
+  followups_scheduled: number;
+  followups_cancelled: number;
+  stage_changes: number;
+  crm_upserts: number;
+  opted_out: number;
+  verification_holds_total?: number;
 }
 
 export interface OrderRecord {
@@ -51,8 +63,9 @@ export interface OrderRecord {
   risk_reasons_json?: string | null;
   awb_code?: string | null;
   courier_name?: string | null;
-  shiprocket_order_id?: string | null;
-  shiprocket_shipment_id?: string | null;
+  crm_stage?: string;
+  opted_out?: boolean;
+  preferred_language?: string;
   created_at: string;
   updated_at?: string | null;
 }
@@ -87,6 +100,22 @@ export interface NdrEventRecord {
   created_at: string;
 }
 
+export interface HandoffBrief {
+  headline?: string;
+  category?: string;
+  priority?: string;
+  sla_due_at?: string;
+  customer?: { name?: string; phone_masked?: string; language?: string };
+  order?: Record<string, unknown>;
+  ai_actions_taken?: string[];
+  guardrails_triggered?: string[];
+  evidence?: Record<string, unknown>;
+  timeline?: Array<{ at?: string; channel?: string; step?: string; detail?: string }>;
+  recommended_action?: string;
+  default_resolution?: string;
+  default_resolution_label?: string;
+}
+
 export interface EscalationRecord {
   id: number;
   order_id: string;
@@ -95,6 +124,12 @@ export interface EscalationRecord {
   summary_dossier: string;
   voice_recording_url?: string | null;
   status: 'OPEN' | 'RESOLVED' | string;
+  priority?: string;
+  sla_due_at?: string | null;
+  sla_breached?: boolean;
+  handoff_brief_json?: string;
+  resolution_action?: string | null;
+  resolved_at?: string | null;
   created_at: string;
 }
 
@@ -110,6 +145,73 @@ export interface AuditLogRecord {
   created_at: string;
 }
 
+export interface StageTransitionRecord {
+  id: number;
+  order_id: string;
+  from_stage: string;
+  to_stage: string;
+  trigger: string;
+  created_at: string;
+}
+
+export interface FollowUpRecord {
+  id: number;
+  order_id: string;
+  phone: string;
+  kind: string;
+  channel: string;
+  due_at: string;
+  status: 'SCHEDULED' | 'RUNNING' | 'SENT' | 'CANCELLED' | 'SKIPPED' | string;
+  attempt: number;
+  reason: string;
+  detail: string;
+  created_at: string;
+  completed_at?: string | null;
+}
+
+export interface ConversationMessageRecord {
+  id: number;
+  order_id: string;
+  phone: string;
+  direction: 'OUTBOUND' | 'INBOUND' | 'SYSTEM' | string;
+  sender: 'TEMPLATE' | 'AI_AGENT' | 'BUYER' | 'VOICE_AI' | 'HUMAN_AGENT' | 'SYSTEM' | string;
+  kind: 'template' | 'text' | 'buttons' | 'voice_note' | 'image' | 'payment_link' | 'call' | 'handoff' | string;
+  body: string;
+  meta_json: string;
+  created_at: string;
+}
+
+export interface CrmSyncEventRecord {
+  id: number;
+  order_id: string;
+  phone_masked: string;
+  mode: 'mock' | 'live' | string;
+  operation: string;
+  stage: string;
+  trigger: string;
+  tags_json: string;
+  custom_fields_json: string;
+  assignee?: string | null;
+  status: 'RECORDED' | 'PENDING' | 'SYNCED' | 'FAILED' | 'SKIPPED' | string;
+  http_status?: number | null;
+  error?: string | null;
+  kipps_contact_id?: string | null;
+  created_at: string;
+}
+
+export interface ComplianceItem {
+  key: string;
+  label: string;
+  met: boolean;
+  evidence: string;
+}
+
+export interface ComplianceSummary {
+  met: number;
+  total: number;
+  items: ComplianceItem[];
+}
+
 export interface PincodeHeatmapRow {
   prefix: string;
   region: string;
@@ -119,13 +221,21 @@ export interface PincodeHeatmapRow {
   is_high_risk_prefix: boolean;
 }
 
+export interface CourierScoreRow {
+  courier: string;
+  ndrs: number;
+  fake_disputed: number;
+}
+
 export interface DashboardConfig {
   kipps_inbox_url?: string;
   razorpay_mock_mode?: boolean;
   mock_courier_mode?: boolean;
+  kipps_crm_mode?: string;
   upi_discount_inr?: number;
   upi_min_order_inr?: number;
   demo_wait_seconds?: number;
+  followup_cadence_seconds?: { reminder: number; voice: number; expiry: number };
   [key: string]: unknown;
 }
 
@@ -136,7 +246,14 @@ export interface DashboardState {
   ndr_events: NdrEventRecord[];
   escalations: EscalationRecord[];
   audit_logs: AuditLogRecord[];
+  stage_transitions: StageTransitionRecord[];
+  followups: FollowUpRecord[];
+  conversation: ConversationMessageRecord[];
+  crm_events: CrmSyncEventRecord[];
   pincode_heatmap: PincodeHeatmapRow[];
+  courier_scorecard: CourierScoreRow[];
+  compliance: ComplianceSummary;
+  server_time?: string;
   config: DashboardConfig;
 }
 
@@ -154,4 +271,6 @@ export type ChannelFilter =
   | 'Vision'
   | 'Voice'
   | 'Razorpay'
-  | 'Courier';
+  | 'Courier'
+  | 'Kipps CRM'
+  | 'Follow-ups';

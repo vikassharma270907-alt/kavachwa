@@ -34,3 +34,8 @@ demo_pipeline/*.pptx
 .pytest_cache/
 scripts/
 .github/
+# Browser-automation scratch output and QA screenshots
+.playwright-mcp/
+demo_pipeline/assets/qa_*.png
+demo_pipeline/audio/probe_results.json
+demo_pipeline/clips/

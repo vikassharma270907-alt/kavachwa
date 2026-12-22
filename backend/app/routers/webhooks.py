@@ -1,22 +1,32 @@
-"""Inbound webhook handlers for orders, Razorpay, courier NDR, OFD pings, and Voice AI."""
+"""Inbound webhooks: store orders, Razorpay, courier NDR/OFD/delivered, and Kipps Voice post-call."""
+
+from __future__ import annotations
 
 import json
 from typing import Any
+
 from fastapi import APIRouter, Depends, HTTPException, Request, status
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
+from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, select
 
 from app.config import settings
 from app.database import get_session
-from app.models import Escalation, NdrEvent, Order, UpiLink, utcnow
+from app.models import Escalation, NdrEvent, Order, UpiLink, WebhookReceipt, utcnow
 from app.routers.helpers import (
+    DIRECT_RTO_LOSS_INR,
+    expected_rto_saving_inr,
     log_audit,
     publish_state_refresh,
     resolve_order,
-    touch_order,
 )
+from app.services.conversation import add_message, add_template_message
 from app.services.courier_client import release_awb
+from app.services.followups import opt_out_phone, schedule_ndr_followups
+from app.services.intent_router import route_reply
 from app.services.kipps_client import trigger_workflow
+from app.services.kipps_crm import record_contact_sync
+from app.services.lifecycle import set_status
 from app.services.razorpay_client import verify_razorpay_webhook_signature
 from app.services.risk_engine import (
     detect_duplicate_order_24h,
@@ -26,54 +36,88 @@ from app.services.risk_engine import (
 
 router = APIRouter(prefix="/api/v1/webhooks", tags=["webhooks"])
 
+ORDER_ID_PATTERN = r"^[A-Za-z0-9#._:\-]{1,64}$"
+
 
 class OrderCreatedPayload(BaseModel):
-    order_id: str
-    customer_name: str
-    phone: str
-    item_summary: str
-    cod_amount_inr: int
-    address_raw: str
-    pincode: str
+    order_id: str = Field(pattern=ORDER_ID_PATTERN)
+    customer_name: str = Field(min_length=1, max_length=120)
+    phone: str = Field(min_length=8, max_length=20)
+    item_summary: str = Field(min_length=1, max_length=200)
+    cod_amount_inr: int = Field(ge=0, le=1_000_000)
+    address_raw: str = Field(min_length=1, max_length=500)
+    pincode: str = Field(min_length=1, max_length=10)
+    preferred_language: str = "en"
 
 
 class CourierNdrPayload(BaseModel):
-    awb: str | None = None
-    awb_code: str | None = None
-    order_id: str | None = None
-    courier_name: str = "Delhivery Surface"
-    attempt_count: int = 1
-    reason_code: str = "CUSTOMER_NOT_AVAILABLE"
-    phone: str | None = None
+    awb: str | None = Field(default=None, max_length=40)
+    awb_code: str | None = Field(default=None, max_length=40)
+    order_id: str | None = Field(default=None, max_length=64)
+    courier_name: str = Field(default="Delhivery Surface", max_length=60)
+    attempt_count: int = Field(default=1, ge=1, le=10)
+    attempts: int | None = Field(default=None, ge=1, le=10)  # Shiprocket field name
+    reason_code: str = Field(default="CUSTOMER_NOT_AVAILABLE", max_length=60)
+    phone: str | None = Field(default=None, max_length=20)
 
 
-class VoiceCompletePayload(BaseModel):
-    contact: str | None = None
-    phone: str | None = None
-    order_id: str | None = None
-    transcript: str = ""
-    recorded_url: str | None = None
-    user_data: dict[str, Any] | None = None
+class ShipmentEventPayload(BaseModel):
+    order_id: str | None = Field(default=None, max_length=64)
+    awb: str | None = Field(default=None, max_length=40)
+    phone: str | None = Field(default=None, max_length=20)
+    courier_name: str | None = Field(default=None, max_length=60)
 
 
-class OutForDeliveryPayload(BaseModel):
-    order_id: str | None = None
-    awb: str | None = None
-    phone: str | None = None
-    courier_name: str | None = None
+# Kept for backwards compatibility with earlier simulator code.
+OutForDeliveryPayload = ShipmentEventPayload
 
 
-async def process_order_created(
-    payload: OrderCreatedPayload,
-    session: Session,
-) -> dict[str, Any]:
-    """Screen an incoming COD order for RTO risk & 24h duplicate velocity."""
+def claim_webhook_receipt(session: Session, provider: str, event_id: str | None) -> bool:
+    """Return True the first time an event id is seen, False for a re-delivery."""
+    if not event_id:
+        return True
+    key = f"{provider}:{event_id}"[:200]
+    if session.get(WebhookReceipt, key) is not None:
+        return False
+    session.add(WebhookReceipt(id=key, provider=provider))
+    try:
+        session.commit()
+    except IntegrityError:
+        session.rollback()
+        return False
+    return True
+
+
+def _release_awb(order: Order) -> None:
+    if order.awb_code:
+        return
+    awb_info = release_awb(order)
+    order.awb_code = awb_info["awb_code"]
+    order.courier_name = awb_info["courier_name"]
+    order.shiprocket_order_id = awb_info["shiprocket_order_id"]
+    order.shiprocket_shipment_id = awb_info["shiprocket_shipment_id"]
+
+
+def _flat_order_payload(order: Order, **extra: Any) -> dict[str, Any]:
+    payload: dict[str, Any] = {
+        "phone": order.phone,
+        "first_name": (order.customer_name or "").split()[0] if order.customer_name else "",
+        "order_id": order.id,
+        "item_summary": order.item_summary,
+        "cod_amount_inr": order.cod_amount_inr,
+        "address_summary": order.address_enriched or order.address_raw,
+        "rto_risk_score": order.rto_risk_score,
+        "rto_risk_tier": order.rto_risk_tier,
+    }
+    payload.update(extra)
+    return payload
+
+
+async def process_order_created(payload: OrderCreatedPayload, session: Session) -> dict[str, Any]:
+    """Screen an incoming COD order for RTO risk and 24h duplicate velocity."""
     norm_phone = normalize_phone(payload.phone)
     is_dup = detect_duplicate_order_24h(
-        session,
-        phone=norm_phone,
-        address_raw=payload.address_raw,
-        exclude_order_id=payload.order_id,
+        session, phone=norm_phone, address_raw=payload.address_raw, exclude_order_id=payload.order_id
     )
     score, tier, reasons, needs_landmark = score_cod_order(
         phone=norm_phone,
@@ -83,142 +127,65 @@ async def process_order_created(
         is_duplicate_24h=is_dup,
     )
 
-    existing = session.get(Order, payload.order_id)
-    if existing:
-        order = existing
-        order.customer_name = payload.customer_name
-        order.phone = norm_phone
-        order.item_summary = payload.item_summary
-        order.cod_amount_inr = payload.cod_amount_inr
-        order.address_raw = payload.address_raw
-        order.pincode = payload.pincode
-        order.rto_risk_score = score
-        order.rto_risk_tier = tier
-        order.risk_reasons_json = json.dumps(reasons)
-        touch_order(order)
-    else:
-        order = Order(
-            id=payload.order_id,
-            customer_name=payload.customer_name,
-            phone=norm_phone,
-            item_summary=payload.item_summary,
-            cod_amount_inr=payload.cod_amount_inr,
-            address_raw=payload.address_raw,
-            pincode=payload.pincode,
-            payment_mode="COD",
-            status="HOLD_PENDING_VERIFY",
-            rto_risk_score=score,
-            rto_risk_tier=tier,
-            risk_reasons_json=json.dumps(reasons),
-        )
-        session.add(order)
+    order = session.get(Order, payload.order_id)
+    if order is None:
+        order = Order(id=payload.order_id, customer_name=payload.customer_name, phone=norm_phone,
+                      item_summary=payload.item_summary, cod_amount_inr=payload.cod_amount_inr,
+                      address_raw=payload.address_raw, pincode=payload.pincode, status="NEW")
+    order.customer_name = payload.customer_name
+    order.phone = norm_phone
+    order.item_summary = payload.item_summary
+    order.cod_amount_inr = payload.cod_amount_inr
+    order.address_raw = payload.address_raw
+    order.pincode = payload.pincode
+    order.preferred_language = (payload.preferred_language or "en").lower()[:10]
+    order.rto_risk_score = score
+    order.rto_risk_tier = tier
+    order.risk_reasons_json = json.dumps(reasons)
+    session.add(order)
+    session.commit()
+    session.refresh(order)
 
-    if is_dup:
-        order.status = "HOLD_PENDING_VERIFY"
-        session.commit()
-        session.refresh(order)
+    needs_verification = is_dup or tier != "LOW"
+    if needs_verification:
         log_audit(
-            session,
-            order_id=order.id,
-            phone=order.phone,
-            channel="SYSTEM",
-            step_name="DUPLICATE_COD_DETECTED",
+            session, order_id=order.id, phone=order.phone, channel="SYSTEM",
+            step_name="DUPLICATE_COD_DETECTED" if is_dup else "ORDER_RISK_SCORED",
             decision_detail=(
-                f"Duplicate/prank COD velocity detected within 24h; "
-                f"AWB held automatically (risk {score}/100 {tier})."
+                f"Duplicate COD within 24h; AWB held (risk {score}/100 {tier})."
+                if is_dup else f"Risk {score}/100 ({tier}): AWB held pending WhatsApp verification."
             ),
-            payload={
-                "order_id": order.id,
-                "score": score,
-                "tier": tier,
-                "reasons": reasons,
-                "is_duplicate_24h": True,
-            },
+            payload={"order_id": order.id, "score": score, "tier": tier, "reasons": reasons,
+                     "needs_landmark": needs_landmark, "is_duplicate_24h": is_dup},
         )
+        set_status(session, order, "HOLD_PENDING_VERIFY", trigger=f"RISK_SCORED_{tier}")
+        add_template_message(session, order, "kavachwa_cod_verify_v1")
         trigger_result = await trigger_workflow(
             settings.KIPPS_WORKFLOW_COD_VERIFY_URL,
-            {
-                "phone": order.phone,
-                "order_id": order.id,
-                "customer_name": order.customer_name,
-                "item_summary": order.item_summary,
-                "cod_amount_inr": order.cod_amount_inr,
-                "rto_risk_score": score,
-                "rto_risk_tier": tier,
-                "needs_landmark": needs_landmark,
-                "is_duplicate_24h": True,
-                "demo_wait_seconds": settings.DEMO_WAIT_SECONDS,
-            },
+            _flat_order_payload(order, needs_landmark=needs_landmark, is_duplicate_24h=is_dup,
+                                demo_wait_seconds=settings.DEMO_WAIT_SECONDS),
         )
-    elif tier == "LOW":
-        awb_info = release_awb(order)
-        order.status = "CONFIRMED_COD"
-        order.awb_code = awb_info["awb_code"]
-        order.courier_name = awb_info["courier_name"]
-        order.shiprocket_order_id = awb_info["shiprocket_order_id"]
-        order.shiprocket_shipment_id = awb_info["shiprocket_shipment_id"]
-        session.commit()
-        session.refresh(order)
+    else:
+        _release_awb(order)
         log_audit(
-            session,
-            order_id=order.id,
-            phone=order.phone,
-            channel="SYSTEM",
+            session, order_id=order.id, phone=order.phone, channel="SYSTEM",
             step_name="ORDER_AUTO_APPROVED",
             decision_detail=(
-                f"LOW risk ({score}/100) — AWB {order.awb_code} auto-released via {order.courier_name}."
+                f"LOW risk ({score}/100): no WhatsApp spend; AWB {order.awb_code} auto-released "
+                f"via {order.courier_name}."
             ),
-            payload={
-                "order_id": order.id,
-                "score": score,
-                "tier": tier,
-                "awb_code": order.awb_code,
-                "reasons": reasons,
-            },
+            payload={"order_id": order.id, "score": score, "tier": tier, "awb_code": order.awb_code,
+                     "reasons": reasons},
         )
+        set_status(session, order, "CONFIRMED_COD", trigger="AUTO_APPROVED_LOW_RISK")
         trigger_result = {"sent": False, "mode": "not_required_low_risk"}
-    else:
-        order.status = "HOLD_PENDING_VERIFY"
-        session.commit()
-        session.refresh(order)
-        log_audit(
-            session,
-            order_id=order.id,
-            phone=order.phone,
-            channel="SYSTEM",
-            step_name="ORDER_RISK_SCORED",
-            decision_detail=(
-                f"Risk {score}/100 ({tier}) — AWB held pending WhatsApp verification."
-            ),
-            payload={
-                "order_id": order.id,
-                "score": score,
-                "tier": tier,
-                "reasons": reasons,
-                "needs_landmark": needs_landmark,
-            },
-        )
-        trigger_result = await trigger_workflow(
-            settings.KIPPS_WORKFLOW_COD_VERIFY_URL,
-            {
-                "phone": order.phone,
-                "order_id": order.id,
-                "customer_name": order.customer_name,
-                "item_summary": order.item_summary,
-                "cod_amount_inr": order.cod_amount_inr,
-                "rto_risk_score": score,
-                "rto_risk_tier": tier,
-                "needs_landmark": needs_landmark,
-                "is_duplicate_24h": False,
-                "demo_wait_seconds": settings.DEMO_WAIT_SECONDS,
-            },
-        )
 
     publish_state_refresh(session)
     return {
         "ok": True,
         "order_id": order.id,
         "status": order.status,
+        "crm_stage": order.crm_stage,
         "rto_risk_score": score,
         "rto_risk_tier": tier,
         "is_duplicate_24h": is_dup,
@@ -233,105 +200,81 @@ async def process_razorpay_webhook_bytes(
     raw_body: bytes,
     received_signature: str,
     session: Session,
+    event_id: str | None = None,
 ) -> dict[str, Any]:
-    """Verify raw Razorpay webhook HMAC and settle payment_link.paid events."""
+    """Verify the raw Razorpay HMAC, de-duplicate by event id, settle payment_link.paid."""
     if not verify_razorpay_webhook_signature(raw_body, received_signature):
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid Razorpay webhook signature",
-        )
-
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid Razorpay webhook signature")
     try:
         body = json.loads(raw_body.decode("utf-8"))
     except (UnicodeDecodeError, json.JSONDecodeError) as exc:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Malformed JSON webhook payload",
-        ) from exc
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Malformed JSON webhook payload") from exc
     if not isinstance(body, dict):
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Webhook payload must be a JSON object",
-        )
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Webhook payload must be a JSON object")
+
     event = body.get("event", "")
     if event != "payment_link.paid":
         return {"ok": True, "ignored": True, "event": event}
+    if not claim_webhook_receipt(session, "razorpay", event_id):
+        log_audit(session, channel="RAZORPAY", step_name="WEBHOOK_DUPLICATE_IGNORED",
+                  decision_detail=f"Razorpay event {event_id} re-delivered; already applied once.",
+                  payload={"event_id": event_id})
+        return {"ok": True, "duplicate": True, "event_id": event_id}
 
     pl_entity = body.get("payload", {}).get("payment_link", {}).get("entity", {})
     pay_entity = body.get("payload", {}).get("payment", {}).get("entity", {})
     plink_id = pl_entity.get("id")
-    notes = pl_entity.get("notes") or {}
-    order_id = notes.get("order_id")
+    order_id = (pl_entity.get("notes") or {}).get("order_id") or pl_entity.get("reference_id")
     payment_id = pay_entity.get("id") or f"pay_mock_{order_id or 'unknown'}"
 
     upi_link: UpiLink | None = session.get(UpiLink, plink_id) if plink_id else None
-    if not upi_link and order_id:
+    if upi_link is None and order_id:
         upi_link = session.exec(
-            select(UpiLink)
-            .where(UpiLink.order_id == order_id)
-            .order_by(UpiLink.created_at.desc())
+            select(UpiLink).where(UpiLink.order_id == order_id).order_by(UpiLink.created_at.desc())
         ).first()
-
     order = session.get(Order, order_id or (upi_link.order_id if upi_link else ""))
-    if not order:
+    if order is None:
         return {"ok": True, "matched": False, "order_id": order_id}
 
     already_paid = order.payment_mode == "PREPAID_CONVERTED"
-    if upi_link:
+    if upi_link is not None:
         upi_link.status = "PAID"
         upi_link.razorpay_payment_id = payment_id
         upi_link.paid_at = utcnow()
-
+        session.add(upi_link)
     order.payment_mode = "PREPAID_CONVERTED"
-    order.status = "PREPAID_CONVERTED"
-    if not order.awb_code:
-        awb_info = release_awb(order)
-        order.awb_code = awb_info["awb_code"]
-        order.courier_name = awb_info["courier_name"]
-        order.shiprocket_order_id = awb_info["shiprocket_order_id"]
-        order.shiprocket_shipment_id = awb_info["shiprocket_shipment_id"]
-    touch_order(order)
+    _release_awb(order)
+    session.add(order)
     session.commit()
-    session.refresh(order)
 
-    savings = 0 if already_paid else 215
+    expected = 0 if already_paid else expected_rto_saving_inr(order.rto_risk_tier)
     log_audit(
-        session,
-        order_id=order.id,
-        phone=order.phone,
-        channel="RAZORPAY",
+        session, order_id=order.id, phone=order.phone, channel="RAZORPAY",
         step_name="UPI_PAYMENT_CONFIRMED",
         decision_detail=(
-            f"Verified Razorpay HMAC for {payment_id}. "
-            f"Order upgraded COD → PREPAID_CONVERTED; Express AWB {order.awb_code} released."
+            f"Verified Razorpay HMAC for {payment_id}. COD → prepaid; express AWB {order.awb_code} "
+            f"released. Expected RTO loss avoided ≈ ₹{expected}."
         ),
         payload={
-            "event": event,
-            "payment_link_id": plink_id,
-            "payment_id": payment_id,
+            "event": event, "event_id": event_id, "payment_link_id": plink_id, "payment_id": payment_id,
             "discount_inr": upi_link.discount_inr if upi_link else 0,
-            "payable_amount_inr": (
-                upi_link.payable_amount_inr if upi_link else order.cod_amount_inr
-            ),
-            "awb_code": order.awb_code,
+            "payable_amount_inr": upi_link.payable_amount_inr if upi_link else order.cod_amount_inr,
+            "awb_code": order.awb_code, "expected_savings_inr": expected,
         },
-        rupees_saved_delta=savings,
     )
-
+    set_status(session, order, "PREPAID_CONVERTED", trigger="UPI_PAID")
+    add_template_message(
+        session, order, "kavachwa_upi_confirmed_v1",
+        payable_amount_inr=f"{(upi_link.payable_amount_inr if upi_link else order.cod_amount_inr):,}",
+        discount_inr=str(upi_link.discount_inr if upi_link else 0),
+        razorpay_payment_id=payment_id,
+    )
     trigger_result = await trigger_workflow(
         settings.KIPPS_WORKFLOW_UPI_CONFIRMED_URL,
-        {
-            "phone": order.phone,
-            "order_id": order.id,
-            "payment_id": payment_id,
-            "awb_code": order.awb_code or "",
-            "discount_inr": upi_link.discount_inr if upi_link else 0,
-            "payable_amount_inr": (
-                upi_link.payable_amount_inr if upi_link else order.cod_amount_inr
-            ),
-        },
+        _flat_order_payload(order, payment_id=payment_id, awb_code=order.awb_code or "",
+                            discount_inr=upi_link.discount_inr if upi_link else 0,
+                            payable_amount_inr=upi_link.payable_amount_inr if upi_link else order.cod_amount_inr),
     )
-
     publish_state_refresh(session)
     return {
         "ok": True,
@@ -339,262 +282,293 @@ async def process_razorpay_webhook_bytes(
         "status": order.status,
         "payment_mode": order.payment_mode,
         "awb_code": order.awb_code,
-        "rupees_saved_delta": savings,
+        "expected_savings_inr": expected,
         "kipps_trigger": trigger_result,
     }
 
 
-@router.post("/order-created")
-async def webhook_order_created(
-    payload: OrderCreatedPayload,
-    session: Session = Depends(get_session),
-) -> dict[str, Any]:
-    """Ingest a new COD order and score it before releasing courier AWB."""
-    return await process_order_created(payload, session)
-
-
-@router.post("/razorpay")
-async def webhook_razorpay(
-    request: Request,
-    session: Session = Depends(get_session),
-) -> dict[str, Any]:
-    """Receive Razorpay webhook using unparsed raw bytes for HMAC verification."""
-    raw_body = await request.body()
-    signature = request.headers.get("X-Razorpay-Signature", "")
-    return await process_razorpay_webhook_bytes(raw_body, signature, session)
-
-
-@router.post("/courier-ndr")
-async def webhook_courier_ndr(
-    payload: CourierNdrPayload,
-    request: Request,
-    session: Session = Depends(get_session),
-) -> dict[str, Any]:
-    """Courier NDR webhook (strictly HTTP 200 per Shiprocket requirement)."""
-    expected_key = (settings.COURIER_WEBHOOK_API_KEY or "").strip()
-    provided_key = request.headers.get("x-api-key", "").strip()
-    if expected_key and provided_key != expected_key:
-        log_audit(
-            session,
-            channel="COURIER",
-            step_name="COURIER_NDR_AUTH_WARN",
-            decision_detail="Missing or invalid x-api-key; logged safely with HTTP 200.",
-            payload={"provided": bool(provided_key)},
-        )
-        return {"ok": False, "reason": "INVALID_API_KEY"}
-
+async def process_courier_ndr(payload: CourierNdrPayload, session: Session) -> dict[str, Any]:
+    """Store a failed-delivery event, ping the buyer, and schedule NDR follow-ups."""
     awb = (payload.awb or payload.awb_code or "").strip()
-    order = resolve_order(
-        session,
-        order_id=payload.order_id,
-        awb_code=awb or None,
-        phone=payload.phone,
-    )
-    if not order:
-        log_audit(
-            session,
-            channel="COURIER",
-            step_name="COURIER_NDR_UNMATCHED",
-            decision_detail=f"Unmatched NDR webhook for AWB '{awb}' (HTTP 200 ack).",
-            payload=payload.model_dump(),
-        )
+    attempt = payload.attempts or payload.attempt_count
+    order = resolve_order(session, order_id=payload.order_id, awb_code=awb or None, phone=payload.phone)
+    if order is None:
+        log_audit(session, channel="COURIER", step_name="COURIER_NDR_UNMATCHED",
+                  decision_detail=f"Unmatched NDR webhook for AWB '{awb}' (HTTP 200 ack).",
+                  payload=payload.model_dump())
         return {"ok": True, "matched": False, "awb_code": awb}
+    if not claim_webhook_receipt(session, "courier", f"{awb or order.id}:{attempt}:{payload.reason_code}"):
+        log_audit(session, order_id=order.id, phone=order.phone, channel="COURIER",
+                  step_name="WEBHOOK_DUPLICATE_IGNORED",
+                  decision_detail=f"Duplicate NDR attempt {attempt} for AWB {awb} ignored.",
+                  payload={"awb": awb, "attempt": attempt})
+        return {"ok": True, "duplicate": True, "order_id": order.id}
 
     effective_awb = awb or order.awb_code or f"AWB-{order.id}"
-    if not order.awb_code:
-        order.awb_code = effective_awb
+    order.awb_code = order.awb_code or effective_awb
     order.courier_name = payload.courier_name or order.courier_name
-    order.status = "NDR_ACTIVE"
-    touch_order(order)
-
-    ndr = NdrEvent(
-        order_id=order.id,
-        awb_code=effective_awb,
-        courier_name=payload.courier_name,
-        attempt_count=payload.attempt_count,
-        reason_code=payload.reason_code,
-    )
+    session.add(order)
+    ndr = NdrEvent(order_id=order.id, awb_code=effective_awb, courier_name=payload.courier_name,
+                   attempt_count=attempt, reason_code=payload.reason_code)
     session.add(ndr)
     session.commit()
     session.refresh(ndr)
 
     log_audit(
-        session,
-        order_id=order.id,
-        phone=order.phone,
-        channel="COURIER",
-        step_name="NDR_RECEIVED",
+        session, order_id=order.id, phone=order.phone, channel="COURIER", step_name="NDR_RECEIVED",
         decision_detail=(
-            f"Attempt #{payload.attempt_count} {payload.reason_code} "
-            f"on AWB {effective_awb} ({payload.courier_name})."
+            f"Attempt #{attempt} {payload.reason_code} on AWB {effective_awb} ({payload.courier_name}). "
+            "Buyer pinged on WhatsApp before the parcel slides into RTO."
         ),
-        payload={
-            "ndr_event_id": ndr.id,
-            "awb_code": effective_awb,
-            "attempt_count": payload.attempt_count,
-            "reason_code": payload.reason_code,
-        },
+        payload={"ndr_event_id": ndr.id, "awb_code": effective_awb, "attempt_count": attempt,
+                 "reason_code": payload.reason_code},
     )
-
+    set_status(session, order, "NDR_ACTIVE", trigger=f"NDR_ATTEMPT_{attempt}")
+    schedule_ndr_followups(session, order, attempt)
+    session.commit()
+    add_template_message(session, order, "kavachwa_ndr_rescue_v1", attempt_count=str(attempt),
+                         reason_code=payload.reason_code.replace("_", " ").lower())
     trigger_result = await trigger_workflow(
         settings.KIPPS_WORKFLOW_NDR_RESCUE_URL,
-        {
-            "phone": order.phone,
-            "order_id": order.id,
-            "awb_code": effective_awb,
-            "courier_name": payload.courier_name,
-            "attempt_count": payload.attempt_count,
-            "reason_code": payload.reason_code,
-        },
+        _flat_order_payload(order, awb_code=effective_awb, courier_name=payload.courier_name,
+                            ndr_attempt_count=attempt, ndr_reason=payload.reason_code),
+    )
+    publish_state_refresh(session)
+    return {"ok": True, "matched": True, "order_id": order.id, "ndr_event_id": ndr.id,
+            "status": order.status, "kipps_trigger": trigger_result}
+
+
+async def process_out_for_delivery(payload: ShipmentEventPayload, session: Session) -> dict[str, Any]:
+    """Proactive morning availability ping when the courier marks out-for-delivery."""
+    order = resolve_order(session, order_id=payload.order_id, awb_code=payload.awb, phone=payload.phone)
+    if order is None:
+        return {"ok": False, "reason": "ORDER_NOT_FOUND"}
+    if payload.awb and not order.awb_code:
+        order.awb_code = payload.awb
+    if payload.courier_name:
+        order.courier_name = payload.courier_name
+    session.add(order)
+    session.commit()
+    if order.status in ("CONFIRMED_COD", "PREPAID_CONVERTED", "REATTEMPT_SCHEDULED"):
+        set_status(session, order, "DISPATCHED", trigger="OUT_FOR_DELIVERY")
+    log_audit(
+        session, order_id=order.id, phone=order.phone, channel="WHATSAPP_FLOW",
+        step_name="OUT_FOR_DELIVERY_PING",
+        decision_detail=(
+            f"Out-for-delivery ping for AWB {order.awb_code or 'PENDING'} with buttons "
+            "[I'm available] / [Reschedule]."
+        ),
+        payload={"order_id": order.id, "awb_code": order.awb_code, "template_name": "kavachwa_ofd_ping_v1"},
+    )
+    add_template_message(session, order, "kavachwa_ofd_ping_v1")
+    trigger_result = await trigger_workflow(
+        settings.KIPPS_WORKFLOW_FOLLOWUP_URL,
+        _flat_order_payload(order, awb_code=order.awb_code or "", event_type="OUT_FOR_DELIVERY_PING"),
+    )
+    publish_state_refresh(session)
+    return {"ok": True, "order_id": order.id, "awb_code": order.awb_code, "status": order.status,
+            "template_name": "kavachwa_ofd_ping_v1", "buttons": ["I'm available", "Reschedule"],
+            "kipps_trigger": trigger_result}
+
+
+async def process_delivered(payload: ShipmentEventPayload, session: Session) -> dict[str, Any]:
+    """Delivered: realise the saving if this order was rescued, and schedule feedback."""
+    order = resolve_order(session, order_id=payload.order_id, awb_code=payload.awb, phone=payload.phone)
+    if order is None:
+        return {"ok": False, "reason": "ORDER_NOT_FOUND"}
+    if order.status == "DELIVERED":
+        return {"ok": True, "order_id": order.id, "status": order.status, "rupees_saved_delta": 0}
+    rescued = session.exec(select(NdrEvent).where(NdrEvent.order_id == order.id)).first() is not None
+    saving = DIRECT_RTO_LOSS_INR if rescued else 0
+    log_audit(
+        session, order_id=order.id, phone=order.phone, channel="COURIER", step_name="ORDER_DELIVERED",
+        decision_detail=(
+            f"Delivered after an NDR rescue: RTO avoided, ₹{saving} freight and packaging saved."
+            if rescued else "Delivered on the first attempt."
+        ),
+        payload={"order_id": order.id, "rescued_after_ndr": rescued},
+        rupees_saved_delta=saving,
+    )
+    set_status(session, order, "DELIVERED", trigger="COURIER_DELIVERED")
+    publish_state_refresh(session)
+    return {"ok": True, "order_id": order.id, "status": order.status, "rupees_saved_delta": saving}
+
+
+def _extract_phone(contact: Any, fallback: Any) -> str:
+    if isinstance(contact, dict):
+        for key in ("phone_number", "phone", "number", "mobile"):
+            if contact.get(key):
+                return normalize_phone(str(contact[key]))
+    if isinstance(contact, str) and contact.strip():
+        return normalize_phone(contact)
+    return normalize_phone(str(fallback or ""))
+
+
+def _caller_text(transcript: Any) -> str:
+    """Join the caller's turns; Kipps sends a list of {role, content} messages."""
+    if isinstance(transcript, str):
+        return transcript.strip()
+    parts: list[str] = []
+    if isinstance(transcript, list):
+        for turn in transcript:
+            if isinstance(turn, dict) and str(turn.get("role", "")).lower() in ("user", "caller", "customer"):
+                content = turn.get("content") or turn.get("text") or ""
+                if isinstance(content, str) and content.strip():
+                    parts.append(content.strip())
+    return " ".join(parts)[:2000]
+
+
+async def process_voice_complete(body: dict[str, Any], session: Session) -> dict[str, Any]:
+    """Kipps Voice post-call webhook: {contact, transcript, recorded_url, user_data}. Always 200."""
+    from app.services.escalation import open_escalation
+
+    user_data = body.get("user_data") if isinstance(body.get("user_data"), dict) else {}
+    phone = _extract_phone(body.get("contact"), body.get("phone"))
+    order_id = body.get("order_id") or user_data.get("order_id")
+    order = resolve_order(session, order_id=str(order_id) if order_id else None, phone=phone or None)
+    caller_text = _caller_text(body.get("transcript"))
+    recorded_url = body.get("recorded_url") if isinstance(body.get("recorded_url"), str) else None
+    if order is None:
+        log_audit(session, phone=phone or None, channel="VOICE_AI", step_name="VOICE_CALL_UNMATCHED",
+                  decision_detail="Voice call ended but no matching order was found.",
+                  payload={"recorded_url": recorded_url})
+        return {"ok": False, "reason": "ORDER_NOT_FOUND"}
+
+    routed = route_reply(caller_text)
+    intent = str(routed["intent"])
+    outcome = "REVIEWED"
+    if intent == "STOP":
+        opt_out_phone(session, order.phone)
+        session.refresh(order)
+        log_audit(session, order_id=order.id, phone=order.phone, channel="SYSTEM", step_name="BUYER_OPTED_OUT",
+                  decision_detail="Caller asked not to be contacted: every buyer follow-up cancelled.",
+                  payload={"source": "voice"})
+        record_contact_sync(session, order, trigger="BUYER_OPTED_OUT")
+        outcome = "OPTED_OUT"
+    elif order.status == "HOLD_PENDING_VERIFY" and intent in ("CONFIRM", "RESCHEDULE", "ADDRESS_UPDATE"):
+        _release_awb(order)
+        session.add(order)
+        session.commit()
+        set_status(session, order, "CONFIRMED_COD", trigger="VOICE_AI_CONFIRMED")
+        outcome = "CONFIRMED_COD"
+    elif order.status == "HOLD_PENDING_VERIFY" and intent == "CANCEL":
+        set_status(session, order, "CANCELLED_PRE_DISPATCH", trigger="VOICE_AI_CANCELLED")
+        outcome = "CANCELLED_PRE_DISPATCH"
+    elif order.status == "NDR_ACTIVE" and intent in ("CONFIRM", "RESCHEDULE", "ADDRESS_UPDATE"):
+        set_status(session, order, "REATTEMPT_SCHEDULED", trigger="VOICE_AI_REATTEMPT")
+        outcome = "REATTEMPT_SCHEDULED"
+    elif routed["requires_escalation"] or intent == "FAKE_ATTEMPT":
+        outcome = "ESCALATED"
+
+    add_message(
+        session, order, direction="INBOUND", sender="VOICE_AI", kind="call",
+        body=f"Voice AI call transcript: “{caller_text[:300]}”" if caller_text else "Voice AI call ended.",
+        meta={"recorded_url": recorded_url, "outcome": outcome, "intent": intent},
+    )
+    log_audit(
+        session, order_id=order.id, phone=order.phone, channel="VOICE_AI", step_name="VOICE_CALL_COMPLETED",
+        decision_detail=f"Voice AI call completed ({outcome}): {caller_text[:160]}",
+        payload={"transcript": caller_text, "recorded_url": recorded_url, "outcome": outcome,
+                 "intent": intent, "user_data": user_data},
     )
 
-    publish_state_refresh(session)
-    return {
-        "ok": True,
-        "matched": True,
-        "order_id": order.id,
-        "ndr_event_id": ndr.id,
-        "status": order.status,
-        "kipps_trigger": trigger_result,
-    }
-
-
-@router.post("/kipps-voice-complete")
-async def webhook_kipps_voice_complete(
-    payload: VoiceCompletePayload,
-    session: Session = Depends(get_session),
-) -> dict[str, Any]:
-    """Persist Voice AI call transcript and audio URL, attaching to open escalation."""
-    phone = normalize_phone(payload.contact or payload.phone or "")
-    order = resolve_order(session, order_id=payload.order_id, phone=phone or None)
-    order_id = order.id if order else payload.order_id
-
-    transcript_lower = (payload.transcript or "").lower()
-    outcome = "REVIEWED"
-    if any(k in transcript_lower for k in ("cancel", "nahi chahiye", "rto")):
-        outcome = "CANCELLED"
-        if order:
-            order.status = "CANCELLED_PRE_DISPATCH"
-            touch_order(order)
-    elif any(k in transcript_lower for k in ("confirm", "haan", "kal deliver", "reattempt")):
-        outcome = "CONFIRMED_REATTEMPT"
-        if order and order.status in ("HOLD_PENDING_VERIFY", "NDR_ACTIVE"):
-            order.status = (
-                "REATTEMPT_SCHEDULED"
-                if order.status == "NDR_ACTIVE"
-                else "CONFIRMED_COD"
-            )
-            touch_order(order)
-    elif any(k in transcript_lower for k in ("escalat", "human", "manager", "fake")):
-        outcome = "ESCALATED"
-        if order:
-            order.status = "ESCALATED_HUMAN"
-            touch_order(order)
-
-    # Attach recording URL to open escalation for the order if present
     escalation_updated = False
-    if order_id and payload.recorded_url:
+    if outcome == "ESCALATED":
+        esc = open_escalation(
+            session, order,
+            category=str(routed["escalation_category"] or "VOICE_ESCALATION"),
+            summary=f"Escalated from the Voice AI call: “{caller_text[:200]}”",
+            voice_recording_url=recorded_url, trigger="VOICE_AI_ESCALATED",
+        )
+        escalation_updated = esc.voice_recording_url == recorded_url
+    elif recorded_url:
         open_esc = session.exec(
             select(Escalation)
-            .where(Escalation.order_id == order_id, Escalation.status == "OPEN")
+            .where(Escalation.order_id == order.id, Escalation.status == "OPEN")
             .order_by(Escalation.created_at.desc())
         ).first()
-        if open_esc:
-            open_esc.voice_recording_url = payload.recorded_url
+        if open_esc is not None:
+            open_esc.voice_recording_url = recorded_url
+            session.add(open_esc)
+            session.commit()
             escalation_updated = True
-    session.commit()
-
-    log_audit(
-        session,
-        order_id=order_id,
-        phone=phone or (order.phone if order else None),
-        channel="VOICE_AI",
-        step_name="VOICE_CALL_COMPLETED",
-        decision_detail=f"Voice AI fallback call completed ({outcome}): {payload.transcript[:160]}",
-        payload={
-            "transcript": payload.transcript,
-            "recorded_url": payload.recorded_url,
-            "outcome": outcome,
-            "user_data": payload.user_data or {},
-            "escalation_updated": escalation_updated,
-        },
-    )
 
     publish_state_refresh(session)
-    return {
-        "ok": True,
-        "order_id": order_id,
-        "outcome": outcome,
-        "escalation_updated": escalation_updated,
-        "recorded_url": payload.recorded_url,
-    }
+    return {"ok": True, "order_id": order.id, "outcome": outcome, "intent": intent,
+            "escalation_updated": escalation_updated, "recorded_url": recorded_url}
+
+
+@router.post("/order-created")
+async def webhook_order_created(payload: OrderCreatedPayload, session: Session = Depends(get_session)) -> dict[str, Any]:
+    """Ingest a new COD order and score it before releasing the courier AWB."""
+    return await process_order_created(payload, session)
+
+
+@router.post("/razorpay")
+async def webhook_razorpay(request: Request, session: Session = Depends(get_session)) -> dict[str, Any]:
+    """Razorpay webhook verified against the unparsed raw bytes."""
+    raw_body = await request.body()
+    return await process_razorpay_webhook_bytes(
+        raw_body,
+        request.headers.get("X-Razorpay-Signature", ""),
+        session,
+        event_id=request.headers.get("x-razorpay-event-id"),
+    )
+
+
+def _courier_key_ok(request: Request, session: Session) -> bool:
+    expected_key = (settings.COURIER_WEBHOOK_API_KEY or "").strip()
+    provided_key = request.headers.get("x-api-key", "").strip()
+    if expected_key and provided_key != expected_key:
+        log_audit(session, channel="COURIER", step_name="COURIER_WEBHOOK_AUTH_WARN",
+                  decision_detail="Missing or invalid x-api-key; ignored and acknowledged with HTTP 200.",
+                  payload={"provided": bool(provided_key)})
+        return False
+    return True
+
+
+@router.post("/courier-ndr")
+async def webhook_courier_ndr(payload: CourierNdrPayload, request: Request,
+                              session: Session = Depends(get_session)) -> dict[str, Any]:
+    """Courier NDR webhook (always HTTP 200, as Shiprocket requires)."""
+    if not _courier_key_ok(request, session):
+        return {"ok": False, "reason": "INVALID_API_KEY"}
+    return await process_courier_ndr(payload, session)
 
 
 @router.post("/out-for-delivery")
-async def webhook_out_for_delivery(
-    payload: OutForDeliveryPayload,
-    session: Session = Depends(get_session),
-) -> dict[str, Any]:
-    """Phase 3 Feature 2: Send proactive morning availability check when OFD."""
-    order = resolve_order(
-        session,
-        order_id=payload.order_id,
-        awb_code=payload.awb,
-        phone=payload.phone,
-    )
-    order_id = order.id if order else payload.order_id
-    phone = (order.phone if order else None) or normalize_phone(payload.phone or "")
-    awb = (payload.awb or (order.awb_code if order else None) or "").strip()
-    courier_name = payload.courier_name or (
-        order.courier_name if order else "Delhivery Surface"
-    )
+async def webhook_out_for_delivery(payload: ShipmentEventPayload, request: Request,
+                                   session: Session = Depends(get_session)) -> dict[str, Any]:
+    if not _courier_key_ok(request, session):
+        return {"ok": False, "reason": "INVALID_API_KEY"}
+    return await process_out_for_delivery(payload, session)
 
-    if order and order.status in ("CONFIRMED_COD", "PREPAID_CONVERTED"):
-        order.status = "DISPATCHED"
-        touch_order(order)
-        session.commit()
 
-    log_audit(
-        session,
-        order_id=order_id,
-        phone=phone or None,
-        channel="WHATSAPP_FLOW",
-        step_name="OUT_FOR_DELIVERY_PING",
-        decision_detail=(
-            f"Proactive morning OFD ping sent for AWB {awb or 'PENDING'} "
-            f"with quick replies [I'm Available] / [Reschedule to Evening/Tomorrow]."
-        ),
-        payload={
-            "order_id": order_id,
-            "awb_code": awb,
-            "courier_name": courier_name,
-            "template_name": "kavachwa_ofd_ping_v1",
-            "buttons": ["I'm Available", "Reschedule to Evening/Tomorrow"],
-        },
-    )
+@router.post("/courier-delivered")
+async def webhook_courier_delivered(payload: ShipmentEventPayload, request: Request,
+                                    session: Session = Depends(get_session)) -> dict[str, Any]:
+    if not _courier_key_ok(request, session):
+        return {"ok": False, "reason": "INVALID_API_KEY"}
+    return await process_delivered(payload, session)
 
-    trigger_result = (
-        await trigger_workflow(
-            settings.KIPPS_WORKFLOW_NDR_RESCUE_URL,
-            {
-                "phone": phone,
-                "order_id": order_id or "",
-                "awb_code": awb,
-                "courier_name": courier_name,
-                "event_type": "OUT_FOR_DELIVERY_PING",
-            },
-        )
-        if phone
-        else {"sent": False, "mode": "skipped_no_phone"}
-    )
 
-    publish_state_refresh(session)
-    return {
-        "ok": True,
-        "order_id": order_id,
-        "awb_code": awb,
-        "status": order.status if order else None,
-        "template_name": "kavachwa_ofd_ping_v1",
-        "buttons": ["I'm Available", "Reschedule to Evening/Tomorrow"],
-        "kipps_trigger": trigger_result,
-    }
+async def _voice_handler(request: Request, session: Session) -> dict[str, Any]:
+    try:
+        body = await request.json()
+    except (ValueError, UnicodeDecodeError):
+        return {"ok": False, "reason": "INVALID_JSON"}
+    if not isinstance(body, dict):
+        return {"ok": False, "reason": "EXPECTED_OBJECT"}
+    return await process_voice_complete(body, session)
+
+
+@router.post("/kipps-voice-complete")
+async def webhook_kipps_voice_complete(request: Request, session: Session = Depends(get_session)) -> dict[str, Any]:
+    """Kipps Voice Agent post-call webhook (Speech Settings → Webhook URL)."""
+    return await _voice_handler(request, session)
+
+
+@router.post("/kipps/voice-complete")
+async def webhook_kipps_voice_complete_alias(request: Request, session: Session = Depends(get_session)) -> dict[str, Any]:
+    """Alias path kept for configs that used the nested form."""
+    return await _voice_handler(request, session)

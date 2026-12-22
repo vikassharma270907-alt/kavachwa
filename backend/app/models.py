@@ -1,4 +1,4 @@
-"""SQLModel database tables matching Blueprint Section 6.3."""
+"""SQLModel database tables (Blueprint Section 6.3 plus CRM, follow-up and conversation tables)."""
 
 from datetime import datetime, timezone
 from sqlmodel import Field, SQLModel
@@ -26,7 +26,7 @@ class Order(SQLModel, table=True):
     payment_mode: str = "COD"  # 'COD' | 'PREPAID_CONVERTED'
     status: str = Field(
         default="HOLD_PENDING_VERIFY", index=True
-    )  # HOLD_PENDING_VERIFY | CONFIRMED_COD | PREPAID_CONVERTED | CANCELLED_PRE_DISPATCH | DISPATCHED | NDR_ACTIVE | REATTEMPT_SCHEDULED | ESCALATED_HUMAN | RTO_CONFIRMED
+    )  # HOLD_PENDING_VERIFY | CONFIRMED_COD | PREPAID_CONVERTED | CANCELLED_PRE_DISPATCH | DISPATCHED | NDR_ACTIVE | REATTEMPT_SCHEDULED | ESCALATED_HUMAN | DELIVERED | RTO_CONFIRMED
     rto_risk_score: int = 0
     rto_risk_tier: str = "LOW"  # LOW | MEDIUM | HIGH
     risk_reasons_json: str = "[]"
@@ -34,6 +34,9 @@ class Order(SQLModel, table=True):
     courier_name: str | None = None
     shiprocket_order_id: str | None = None
     shiprocket_shipment_id: str | None = None
+    crm_stage: str = "new_order"
+    opted_out: bool = False
+    preferred_language: str = "en"  # en | hi | hinglish
     created_at: datetime = Field(default_factory=utcnow)
     updated_at: datetime = Field(default_factory=utcnow)
 
@@ -72,11 +75,12 @@ class NdrEvent(SQLModel, table=True):
     proof_type: str | None = None
     proof_summary: str | None = None
     courier_api_status: str | None = None
+    dispute_ticket_id: str | None = None
     created_at: datetime = Field(default_factory=utcnow)
 
 
 class Escalation(SQLModel, table=True):
-    """Human ops escalation dossier linked to Kipps inbox & voice recording."""
+    """Human ops escalation dossier linked to Kipps Inbox & voice recording."""
 
     __tablename__ = "escalations"
 
@@ -87,6 +91,12 @@ class Escalation(SQLModel, table=True):
     summary_dossier: str
     voice_recording_url: str | None = None
     status: str = "OPEN"  # OPEN | RESOLVED
+    priority: str = "P2"  # P1 | P2 | P3
+    sla_due_at: datetime | None = None
+    sla_breached: bool = False
+    handoff_brief_json: str = "{}"
+    resolution_action: str | None = None
+    resolved_at: datetime | None = None
     created_at: datetime = Field(default_factory=utcnow)
 
 
@@ -98,9 +108,89 @@ class AgentAuditLog(SQLModel, table=True):
     id: int | None = Field(default=None, primary_key=True)
     order_id: str | None = Field(default=None, index=True)
     phone: str | None = Field(default=None, index=True)
-    channel: str  # SYSTEM | WHATSAPP_FLOW | WHATSAPP_AI | VISION_AI | VOICE_AI | RAZORPAY | COURIER
+    channel: str  # SYSTEM | WHATSAPP_FLOW | WHATSAPP_AI | VISION_AI | VOICE_AI | RAZORPAY | COURIER | KIPPS_CRM | FOLLOW_UP
     step_name: str
     decision_detail: str
     payload_json: str = "{}"
     rupees_saved_delta: int = 0
     created_at: datetime = Field(default_factory=utcnow)
+
+
+class StageTransition(SQLModel, table=True):
+    """Every contact stage change, mirrored to the Kipps contact as a custom field + tag."""
+
+    __tablename__ = "stage_transitions"
+
+    id: int | None = Field(default=None, primary_key=True)
+    order_id: str = Field(index=True)
+    from_stage: str
+    to_stage: str
+    trigger: str
+    created_at: datetime = Field(default_factory=utcnow)
+
+
+class FollowUp(SQLModel, table=True):
+    """Time- or event-based automated follow-up owned by the KavachWA scheduler."""
+
+    __tablename__ = "followups"
+
+    id: int | None = Field(default=None, primary_key=True)
+    order_id: str = Field(index=True)
+    phone: str
+    kind: str  # COD_REMINDER | VOICE_FALLBACK | HOLD_EXPIRY | NDR_NUDGE | FEEDBACK_REQUEST | ESCALATION_SLA
+    channel: str  # WHATSAPP_TEMPLATE | VOICE_CALL | OPS_ALERT | SYSTEM
+    due_at: datetime = Field(index=True)
+    status: str = Field(default="SCHEDULED", index=True)  # SCHEDULED | SENT | CANCELLED | SKIPPED
+    attempt: int = 1
+    reason: str = ""
+    detail: str = ""
+    created_at: datetime = Field(default_factory=utcnow)
+    completed_at: datetime | None = None
+
+
+class ConversationMessage(SQLModel, table=True):
+    """WhatsApp / voice conversation timeline rendered in the buyer phone mock-up."""
+
+    __tablename__ = "conversation_messages"
+
+    id: int | None = Field(default=None, primary_key=True)
+    order_id: str = Field(index=True)
+    phone: str
+    direction: str  # OUTBOUND | INBOUND | SYSTEM
+    sender: str  # TEMPLATE | AI_AGENT | BUYER | VOICE_AI | HUMAN_AGENT | SYSTEM
+    kind: str  # template | text | buttons | voice_note | image | payment_link | call | handoff
+    body: str
+    meta_json: str = "{}"
+    created_at: datetime = Field(default_factory=utcnow)
+
+
+class CrmSyncEvent(SQLModel, table=True):
+    """Outbox of Kipps Contacts upserts (custom fields, tags, stage, assignee)."""
+
+    __tablename__ = "crm_sync_events"
+
+    id: int | None = Field(default=None, primary_key=True)
+    order_id: str = Field(index=True)
+    phone_masked: str
+    mode: str  # mock | live | off
+    operation: str  # CREATE | UPDATE | SKIPPED
+    stage: str
+    trigger: str
+    tags_json: str = "[]"
+    custom_fields_json: str = "{}"
+    assignee: str | None = None
+    status: str = "RECORDED"  # RECORDED | SYNCED | FAILED | SKIPPED
+    http_status: int | None = None
+    error: str | None = None
+    kipps_contact_id: str | None = None
+    created_at: datetime = Field(default_factory=utcnow)
+
+
+class WebhookReceipt(SQLModel, table=True):
+    """Idempotency ledger so a re-delivered provider webhook is applied once."""
+
+    __tablename__ = "webhook_receipts"
+
+    id: str = Field(primary_key=True)  # "<provider>:<event id>"
+    provider: str
+    received_at: datetime = Field(default_factory=utcnow)

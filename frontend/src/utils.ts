@@ -96,9 +96,25 @@ export function getDisplayChannel(log: AuditLogRecord): {
   if (ch === 'VOICE_AI') {
     return {
       label: 'VOICE_AI',
-      classes: 'bg-[#A78BFA]/12 text-[#C4B5FD] border-[#A78BFA]/30',
-      dot: 'bg-[#A78BFA]',
+      classes: 'bg-[#2DD4BF]/12 text-[#5EEAD4] border-[#2DD4BF]/30',
+      dot: 'bg-[#2DD4BF]',
       filterKey: 'Voice',
+    };
+  }
+  if (ch === 'KIPPS_CRM') {
+    return {
+      label: 'KIPPS_CRM',
+      classes: 'bg-[#E2E8F0]/10 text-[#E2E8F0] border-[#E2E8F0]/25',
+      dot: 'bg-[#E2E8F0]',
+      filterKey: 'Kipps CRM',
+    };
+  }
+  if (ch === 'FOLLOW_UP') {
+    return {
+      label: 'FOLLOW_UP',
+      classes: 'bg-[#F59E0B]/12 text-[#FCD34D] border-[#F59E0B]/30',
+      dot: 'bg-[#FCD34D]',
+      filterKey: 'Follow-ups',
     };
   }
   if (ch === 'RAZORPAY') {
@@ -219,12 +235,83 @@ export function getStatusStyle(status: string): { label: string; classes: string
         label: 'RTO',
         classes: 'bg-slate-500/15 text-slate-300 border-slate-400/30',
       };
+    case 'DELIVERED':
+      return {
+        label: 'DELIVERED',
+        classes: 'bg-[#10B981]/14 text-[#34D399] border-[#10B981]/30',
+      };
+    case 'NEW':
+      return {
+        label: 'NEW',
+        classes: 'bg-slate-500/10 text-slate-300 border-slate-400/20',
+      };
     default:
       return {
         label: s || 'UNKNOWN',
         classes: 'bg-slate-500/10 text-slate-300 border-slate-400/20',
       };
   }
+}
+
+export const STAGE_LABELS: Record<string, string> = {
+  new_order: 'New order',
+  verification_pending: 'Verification pending',
+  cod_confirmed: 'COD confirmed',
+  prepaid_converted: 'Prepaid (UPI)',
+  cancelled_pre_dispatch: 'Cancelled before dispatch',
+  in_transit: 'In transit',
+  delivery_failed: 'Delivery failed',
+  reattempt_scheduled: 'Reattempt scheduled',
+  human_review: 'Human review',
+  delivered: 'Delivered',
+  returned_rto: 'Returned (RTO)',
+};
+
+export function stageLabel(stage?: string | null): string {
+  if (!stage) return 'New order';
+  return STAGE_LABELS[stage] ?? stage.replace(/_/g, ' ');
+}
+
+export const FOLLOWUP_LABELS: Record<string, string> = {
+  COD_REMINDER: 'WhatsApp reminder',
+  VOICE_FALLBACK: 'Voice AI fallback call',
+  HOLD_EXPIRY: 'Hold expiry → human',
+  NDR_NUDGE: 'NDR reminder',
+  NDR_VOICE_FALLBACK: 'NDR voice call',
+  FEEDBACK_REQUEST: 'Delivery feedback',
+  ESCALATION_SLA: 'Escalation SLA check',
+};
+
+export function parseIso(iso?: string | null): number {
+  if (!iso) return Number.NaN;
+  const normalized = iso.endsWith('Z') || /[+-]\d{2}:\d{2}$/.test(iso) ? iso : `${iso}Z`;
+  return new Date(normalized).getTime();
+}
+
+/** "in 0:42", "2m 05s ago" style countdown relative to `nowMs`. */
+export function formatCountdown(iso: string | null | undefined, nowMs: number): string {
+  const target = parseIso(iso);
+  if (Number.isNaN(target)) return '';
+  const diff = Math.round((target - nowMs) / 1000);
+  const abs = Math.abs(diff);
+  const minutes = Math.floor(abs / 60);
+  const seconds = abs % 60;
+  const text = minutes >= 60
+    ? `${Math.floor(minutes / 60)}h ${minutes % 60}m`
+    : `${minutes}:${String(seconds).padStart(2, '0')}`;
+  return diff >= 0 ? `in ${text}` : `${text} ago`;
+}
+
+export function parseStringList(raw?: string | null): string[] {
+  const parsed = parseJsonSafe(raw);
+  return Array.isArray(parsed) ? parsed.filter((x): x is string => typeof x === 'string') : [];
+}
+
+export function parseObject(raw?: string | null): Record<string, unknown> {
+  const parsed = parseJsonSafe(raw);
+  return parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+    ? (parsed as Record<string, unknown>)
+    : {};
 }
 
 export function getRiskTierStyle(tier: string): string {

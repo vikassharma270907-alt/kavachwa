@@ -1,123 +1,97 @@
-import { AlertTriangle, CheckCircle2, PhoneCall, ShieldAlert, TrendingUp } from 'lucide-react';
+import type { ReactNode } from 'react';
+import { AlertTriangle, CheckCircle2, ShieldAlert, TrendingUp } from 'lucide-react';
 import type { DashboardKpis } from '../types';
 import { formatInr } from '../utils';
 
 interface KpiStripProps {
   kpis: DashboardKpis;
+  crmMode?: string;
 }
 
-export function KpiStrip({ kpis }: KpiStripProps) {
+function Tile({
+  label,
+  value,
+  sub,
+  icon,
+  accent,
+}: {
+  label: string;
+  value: ReactNode;
+  sub?: ReactNode;
+  icon: ReactNode;
+  accent: string;
+}) {
+  return (
+    <div className="rounded-xl border border-borderSubtle bg-[#111827] px-4 py-3 flex items-center justify-between gap-3">
+      <div className="min-w-0">
+        <p className="text-[11.5px] font-medium text-[#94A3B8]">{label}</p>
+        <p className={`mt-1 text-2xl font-semibold tabular-nums leading-none ${accent}`}>{value}</p>
+        {sub && <p className="mt-1 text-[10.5px] font-mono text-[#64748B] tabular-nums truncate">{sub}</p>}
+      </div>
+      <div className="h-9 w-9 rounded-lg bg-[#162033] border border-borderSubtle flex items-center justify-center shrink-0">
+        {icon}
+      </div>
+    </div>
+  );
+}
+
+function Pill({ label, value, dot }: { label: string; value: number | string; dot: string }) {
+  return (
+    <div className="inline-flex items-center gap-1.5 rounded-full border border-borderSubtle bg-[#111827] px-2.5 py-1">
+      <span className={`h-1.5 w-1.5 rounded-full ${dot}`} />
+      <span className="text-[#94A3B8]">{label}</span>
+      <span className="font-mono font-semibold text-[#E2E8F0] tabular-nums">{value}</span>
+    </div>
+  );
+}
+
+export function KpiStrip({ kpis, crmMode }: KpiStripProps) {
   return (
     <section className="flex flex-col gap-2">
-      <div className="grid grid-cols-4 gap-3">
-        {/* Orders Screened */}
-        <div className="rounded-xl border border-borderSubtle bg-[#111827] px-4 py-3 flex items-center justify-between">
-          <div>
-            <p className="text-[11px] font-medium uppercase tracking-wider text-[#94A3B8]">
-              Orders Screened
-            </p>
-            <p className="mt-1 text-2xl font-semibold text-[#F8FAFC] tabular-nums leading-none">
-              {kpis.orders_screened}
-            </p>
-          </div>
-          <div className="h-9 w-9 rounded-lg bg-[#38BDF8]/10 border border-[#38BDF8]/25 flex items-center justify-center text-[#38BDF8]">
-            <ShieldAlert className="h-4.5 w-4.5" strokeWidth={1.8} />
-          </div>
-        </div>
-
-        {/* Avoidable Freight Saved */}
-        <div className="rounded-xl border border-[#10B981]/25 bg-[#111827] px-4 py-3 flex items-center justify-between">
-          <div>
-            <p className="text-[11px] font-medium uppercase tracking-wider text-[#94A3B8]">
-              Avoidable Freight Saved
-            </p>
-            <p className="mt-1 text-2xl font-semibold text-[#10B981] tabular-nums leading-none">
-              {formatInr(kpis.avoidable_freight_saved_inr)}
-            </p>
-          </div>
-          <div className="h-9 w-9 rounded-lg bg-[#10B981]/12 border border-[#10B981]/30 flex items-center justify-center text-[#10B981]">
-            <TrendingUp className="h-4.5 w-4.5" strokeWidth={1.8} />
-          </div>
-        </div>
-
-        {/* COD -> UPI Converted */}
-        <div className="rounded-xl border border-borderSubtle bg-[#111827] px-4 py-3 flex items-center justify-between">
-          <div>
-            <p className="text-[11px] font-medium uppercase tracking-wider text-[#94A3B8]">
-              COD → UPI Converted
-            </p>
-            <div className="mt-1 flex items-baseline gap-2">
-              <p className="text-2xl font-semibold text-[#38BDF8] tabular-nums leading-none">
-                {Number(kpis.cod_to_upi_converted_pct ?? 0).toFixed(1)}%
-              </p>
-              <span className="text-xs font-mono text-[#94A3B8] tabular-nums">
-                ({kpis.prepaid_converted_count})
-              </span>
-            </div>
-          </div>
-          <div className="h-9 w-9 rounded-lg bg-[#38BDF8]/10 border border-[#38BDF8]/25 flex items-center justify-center text-[#38BDF8]">
-            <CheckCircle2 className="h-4.5 w-4.5" strokeWidth={1.8} />
-          </div>
-        </div>
-
-        {/* Fake NDRs Disputed */}
-        <div className="rounded-xl border border-borderSubtle bg-[#111827] px-4 py-3 flex items-center justify-between">
-          <div>
-            <p className="text-[11px] font-medium uppercase tracking-wider text-[#94A3B8]">
-              Fake NDRs Disputed
-            </p>
-            <p className="mt-1 text-2xl font-semibold text-[#F43F5E] tabular-nums leading-none">
-              {kpis.fake_ndrs_disputed}
-            </p>
-          </div>
-          <div className="h-9 w-9 rounded-lg bg-[#F43F5E]/12 border border-[#F43F5E]/30 flex items-center justify-center text-[#F43F5E]">
-            <AlertTriangle className="h-4.5 w-4.5" strokeWidth={1.8} />
-          </div>
-        </div>
+      <div className="grid grid-cols-2 xl:grid-cols-4 gap-3">
+        <Tile
+          label="Orders screened"
+          value={kpis.orders_screened}
+          sub={`${kpis.active_holds} on hold · ${kpis.duplicate_cod_caught} duplicates`}
+          icon={<ShieldAlert className="h-4 w-4 text-[#38BDF8]" strokeWidth={1.8} />}
+          accent="text-[#F8FAFC]"
+        />
+        <Tile
+          label="Freight saved (realized)"
+          value={formatInr(kpis.avoidable_freight_saved_inr)}
+          sub={`+${formatInr(kpis.expected_freight_protected_inr)} expected from prepaid conversions`}
+          icon={<TrendingUp className="h-4 w-4 text-[#10B981]" strokeWidth={1.8} />}
+          accent="text-[#10B981]"
+        />
+        <Tile
+          label="COD → UPI converted"
+          value={`${Number(kpis.cod_to_upi_converted_pct ?? 0).toFixed(1)}%`}
+          sub={
+            kpis.verification_holds_total
+              ? `${kpis.prepaid_converted_count} of ${kpis.verification_holds_total} risky COD orders paid by UPI`
+              : `${kpis.prepaid_converted_count} risky COD orders paid by UPI`
+          }
+          icon={<CheckCircle2 className="h-4 w-4 text-[#38BDF8]" strokeWidth={1.8} />}
+          accent="text-[#38BDF8]"
+        />
+        <Tile
+          label="Fake NDRs disputed"
+          value={kpis.fake_ndrs_disputed}
+          sub={`${kpis.escalations_open} escalations open`}
+          icon={<AlertTriangle className="h-4 w-4 text-[#F43F5E]" strokeWidth={1.8} />}
+          accent="text-[#F43F5E]"
+        />
       </div>
-
-      {/* Compact Secondary Pill Strip */}
-      <div className="flex flex-wrap items-center gap-2 text-xs">
-        <div className="inline-flex items-center gap-1.5 rounded-full border border-[#F59E0B]/25 bg-[#111827] px-2.5 py-1 text-[#CBD5E1]">
-          <span className="h-1.5 w-1.5 rounded-full bg-[#F59E0B]" />
-          <span className="text-[#94A3B8]">Active Holds</span>
-          <span className="font-mono font-semibold text-[#FBBF24] tabular-nums">
-            {kpis.active_holds}
-          </span>
-        </div>
-
-        <div className="inline-flex items-center gap-1.5 rounded-full border border-[#F43F5E]/25 bg-[#111827] px-2.5 py-1 text-[#CBD5E1]">
-          <span className="h-1.5 w-1.5 rounded-full bg-[#F43F5E]" />
-          <span className="text-[#94A3B8]">Duplicate COD Caught</span>
-          <span className="font-mono font-semibold text-[#FB7185] tabular-nums">
-            {kpis.duplicate_cod_caught}
-          </span>
-        </div>
-
-        <div className="inline-flex items-center gap-1.5 rounded-full border border-[#38BDF8]/25 bg-[#111827] px-2.5 py-1 text-[#CBD5E1]">
-          <span className="h-1.5 w-1.5 rounded-full bg-[#38BDF8]" />
-          <span className="text-[#94A3B8]">Proactive Pings</span>
-          <span className="font-mono font-semibold text-[#7DD3FC] tabular-nums">
-            {kpis.proactive_pings_sent}
-          </span>
-        </div>
-
-        <div className="inline-flex items-center gap-1.5 rounded-full border border-[#F43F5E]/30 bg-[#111827] px-2.5 py-1 text-[#CBD5E1]">
-          <PhoneCall className="h-3 w-3 text-[#F43F5E]" />
-          <span className="text-[#94A3B8]">Open Escalations</span>
-          <span className="font-mono font-semibold text-[#FDA4AF] tabular-nums">
-            {kpis.escalations_open}
-          </span>
-        </div>
-
-        <div className="ml-auto hidden sm:inline-flex items-center gap-1.5 text-[11px] font-mono text-[#64748B]">
-          <span>Unit Economics:</span>
-          <span className="text-[#94A3B8]">₹215 freight saved</span>
-          <span>·</span>
-          <span className="text-[#94A3B8]">₹75 UPI cap</span>
-          <span>·</span>
-          <span className="text-[#10B981]">₹0.115 Meta Utility</span>
-        </div>
+      <div className="flex flex-wrap items-center gap-2 text-[11.5px]">
+        <Pill label="Follow-ups sent" value={kpis.followups_sent} dot="bg-[#FCD34D]" />
+        <Pill label="Scheduled" value={kpis.followups_scheduled} dot="bg-[#F59E0B]" />
+        <Pill label="Cancelled on reply" value={kpis.followups_cancelled} dot="bg-[#64748B]" />
+        <Pill label="Stage changes" value={kpis.stage_changes} dot="bg-[#38BDF8]" />
+        <Pill label={`Kipps contact upserts (${crmMode ?? 'mock'})`} value={kpis.crm_upserts} dot="bg-[#E2E8F0]" />
+        <Pill label="Opted out" value={kpis.opted_out} dot="bg-[#94A3B8]" />
+        <span className="ml-auto hidden xl:inline text-[11px] font-mono text-[#64748B]">
+          ₹215 per avoided return · UPI discount capped at ₹150 · ₹0.115 per Meta utility message
+        </span>
       </div>
     </section>
   );

@@ -15,6 +15,8 @@ const FILTERS: ChannelFilter[] = [
   'Voice',
   'Razorpay',
   'Courier',
+  'Kipps CRM',
+  'Follow-ups',
 ];
 
 export function DecisionTrail({ logs }: DecisionTrailProps) {
@@ -46,9 +48,7 @@ export function DecisionTrail({ logs }: DecisionTrailProps) {
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <Radio className="h-3.5 w-3.5 text-[#38BDF8]" />
-            <h2 className="text-xs font-semibold uppercase tracking-wider text-[#F8FAFC]">
-              Live SSE Decision Trail
-            </h2>
+            <h2 className="text-[13px] font-semibold text-[#F8FAFC]">Live decision trail</h2>
           </div>
           <span className="font-mono text-[11px] text-[#94A3B8] tabular-nums">
             {sortedAndFiltered.length} events
@@ -63,7 +63,8 @@ export function DecisionTrail({ logs }: DecisionTrailProps) {
                 key={f}
                 type="button"
                 onClick={() => setFilter(f)}
-                className={`rounded-full px-2.5 py-0.5 text-[10.5px] font-medium border transition-colors ${
+                aria-pressed={active}
+                className={`rounded-full px-2.5 py-0.5 text-[10.5px] font-medium border transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#38BDF8] ${
                   active
                     ? 'bg-[#38BDF8]/15 text-[#38BDF8] border-[#38BDF8]/40'
                     : 'bg-[#0F172A]/70 text-[#94A3B8] border-borderSubtle hover:text-[#E2E8F0] hover:border-slate-500/35'
@@ -87,8 +88,8 @@ export function DecisionTrail({ logs }: DecisionTrailProps) {
                 : `No events matching "${filter}"`}
             </p>
             <p className="text-[11px] mt-1">
-              Trigger a simulator action to watch real-time risk checks, WhatsApp flows, Vision AI,
-              and Razorpay webhooks stream in.
+              Trigger a simulator action to watch risk checks, WhatsApp templates, Kipps contact
+              updates, follow-ups and escalations stream in.
             </p>
           </div>
         ) : (

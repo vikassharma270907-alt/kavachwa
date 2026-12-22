@@ -15,6 +15,7 @@ export const EMPTY_STATE: DashboardState = {
   kpis: {
     orders_screened: 0,
     avoidable_freight_saved_inr: 0,
+    expected_freight_protected_inr: 0,
     cod_to_upi_converted_pct: 0,
     prepaid_converted_count: 0,
     fake_ndrs_disputed: 0,
@@ -22,21 +23,46 @@ export const EMPTY_STATE: DashboardState = {
     proactive_pings_sent: 0,
     active_holds: 0,
     escalations_open: 0,
+    followups_sent: 0,
+    followups_scheduled: 0,
+    followups_cancelled: 0,
+    stage_changes: 0,
+    crm_upserts: 0,
+    opted_out: 0,
   },
   orders: [],
   upi_links: [],
   ndr_events: [],
   escalations: [],
   audit_logs: [],
+  stage_transitions: [],
+  followups: [],
+  conversation: [],
+  crm_events: [],
   pincode_heatmap: [],
+  courier_scorecard: [],
+  compliance: { met: 0, total: 5, items: [] },
   config: {
     kipps_inbox_url: 'https://app.kipps.ai/inbox',
     razorpay_mock_mode: true,
     mock_courier_mode: true,
+    kipps_crm_mode: 'mock',
     upi_discount_inr: 75,
     upi_min_order_inr: 999,
   },
 };
+
+/** Merge a server snapshot over EMPTY_STATE so older backends never crash the UI. */
+export function normalizeState(raw: Partial<DashboardState> | null | undefined): DashboardState {
+  if (!raw) return EMPTY_STATE;
+  return {
+    ...EMPTY_STATE,
+    ...raw,
+    kpis: { ...EMPTY_STATE.kpis, ...(raw.kpis ?? {}) },
+    compliance: raw.compliance ?? EMPTY_STATE.compliance,
+    config: { ...EMPTY_STATE.config, ...(raw.config ?? {}) },
+  };
+}
 
 export async function fetchDashboardState(): Promise<DashboardState> {
   const res = await fetch(resolveApiUrl('/api/v1/dashboard/state'), {
@@ -45,7 +71,7 @@ export async function fetchDashboardState(): Promise<DashboardState> {
   if (!res.ok) {
     throw new Error(`State request failed (${res.status})`);
   }
-  return (await res.json()) as DashboardState;
+  return normalizeState((await res.json()) as Partial<DashboardState>);
 }
 
 export async function postAction(
