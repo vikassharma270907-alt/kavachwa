@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KavachWA | Review queue</title>
+<link rel="stylesheet" href="/operations.css">
+<script defer src="/operations.js"></script>
+</head>
+<body>
+<header><div class="wrap bar">
+<strong><svg width="27" height="30" viewBox="0 0 27 30" aria-hidden="true"><path fill="#d4ec98" d="M13 1 25 5v9q0 9-12 15Q1 23 1 14V5Z"/><path d="m7 14 4 4 8-9" stroke="#103b33" stroke-width="3" fill="none"/></svg>KavachWA</strong>
+<span id="mode">Connecting…</span>
+</div></header>
+<main class="wrap">
+<div class="bar heading"><h1>Review queue</h1><div class="bar"><span id="sync"></span><button id="restart" hidden>Restart practice</button><button id="refresh">Refresh</button></div></div>
+<p id="scope"></p>
+<div class="stats" aria-label="Queue totals"><div><b id="work">–</b> In review</div><div><b id="pending">–</b> Awaiting reply</div><div><b id="closed">–</b> Closed</div></div>
+<p role="alert" id="error"></p>
+<div class="layout">
+<section aria-label="Cases">
+<div class="bar filters">
+<label for="filter">View</label>
+<select id="filter">
+<option value="active">Active</option><option value="open">Open</option><option value="assigned">Assigned</option><option value="in_progress">In progress</option><option value="needs_review">Needs review</option><option value="sending">Sending</option><option value="awaiting">Awaiting reply</option><option value="uncertain">Send uncertain</option><option value="confirmed">CMS pending</option><option value="resolved">Closed</option><option value="superseded">Superseded</option><option value="all">All cases</option>
+</select><span id="count"></span>
+</div>
+<div id="list"></div>
+</section>
+<section id="timeline" aria-label="Timeline" hidden><h2>Case history</h2><ol id="history"></ol>
+</section>
+<section id="detail" aria-label="Case details">
+<p id="empty">Loading cases…</p>
+<article hidden>
+<div class="bar"><h2 id="desk"></h2><span id="stage"></span></div>
+<div id="reference"></div>
+<blockquote id="message"></blockquote>
+<dl>
+<dt>Channel</dt><dd id="channel"></dd>
+<dt>Reviewer</dt><dd id="owner"></dd>
+<dt>CMS handoff</dt><dd id="verified"></dd>
+<dt>Last update</dt><dd id="updated"></dd>
+</dl>
+<div id="resolution" hidden><b>Resolution note</b><p id="note"></p></div>
+<div id="sent" hidden><b>Confirmation request</b><p id="prompt"></p></div>
+<p id="reason"></p>
+<form hidden>
+<label id="editor" hidden>Customer-facing resolution<textarea id="draft" rows="3" maxlength="500" placeholder="Explain the outcome to the customer. Leave out private details."></textarea></label>
+<div id="preview" hidden><div class="bar"><b>Confirmation preview</b><span id="length"></span></div><p id="sample"></p><small>CODE will be replaced with the case code.</small></div>
+<button id="advance"></button>
+</form>
+<div id="simulation" hidden>
+<b>Simulate a customer reply</b>
+<p>Choose how the customer responds in this practice case.</p>
+<div class="responses"><button id="accept">Yes, resolved</button><button id="decline">No, still unresolved</button></div>
+</div>
+</article>
+</section>
+</div>
+<p id="notice" role="status"></p>
+</main>
+</body>
+</html>
+
+

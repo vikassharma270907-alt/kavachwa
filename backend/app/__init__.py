@@ -1,0 +1,1 @@
+"""KavachWA FastAPI backend package."""

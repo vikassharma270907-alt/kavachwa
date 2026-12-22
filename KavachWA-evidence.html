@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>KavachWA | Delivery dispute evidence</title><style>
+*{box-sizing:border-box}
+body{margin:0;background:#f5f6ee;color:#143e35;font:16px/1.5 "Segoe UI",sans-serif}
+main,header>div{width:min(1060px,92%);margin:auto}
+header{background:#103b33;color:white;padding:24px 0}
+header>div,section{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+strong,dt{font-weight:650}
+strong{font-size:24px;letter-spacing:-.04em}
+header span{color:#d4ec98}
+h1,h2,p,dl,dd{margin:0}
+h1{font-size:clamp(30px,5vw,50px);line-height:1.15;letter-spacing:-.045em;margin:34px 0 8px}
+main>p,dt,footer{color:#50645b;font-size:14px}
+article{margin:22px 0;border:1px solid #d9e0d5;border-radius:16px;background:white;overflow:hidden}
+section,.messages,.outcome{padding:18px clamp(16px,3vw,28px)}
+section{background:#e6eddf}
+h2{letter-spacing:-.03em;font-size:22px}
+dl{display:grid;gap:20px}
+.messages{grid-template-columns:2fr 3fr}
+.outcome{border-top:1px solid #d9e0d5;grid-template-columns:repeat(5,1fr);font-weight:600}
+dd{margin-top:6px}
+.warn{color:#9a3412}
+bdi{white-space:pre-wrap;overflow-wrap:anywhere}
+footer{padding:6px 0 34px}
+@media(max-width:760px){.messages{grid-template-columns:1fr}.outcome{grid-template-columns:1fr 1fr}}
+@media print{body{background:white;font-size:11pt}header,header span{background:white;color:#103b33}
+header{padding:0}article{break-inside:avoid}h1{font-size:24pt}main,header>div{width:100%}}
+</style></head>
+<body><header><div><strong>KavachWA</strong><span>WhatsApp support · Live demo test sender</span></div></header>
+<main><h1>Delivery dispute evidence</h1><p>Checked <bdi>20 December 2026 at 18:59 IST | Kipps chat and local queue. WhatsApp requires display-name approval (131037). Ownership does not confirm human action.</bdi></p>
+<article>
+<section><h2><bdi>Test F</bdi></h2><span><bdi>Hinglish after prompt revision</bdi></span></section>
+<dl class="messages">
+<div><dt>Received</dt><dd><bdi>KavachWA demo KV-6713-F. Mere parcel par delivery attempted dikha raha hai, par koi nahi aaya. Ab kya karun?</bdi></dd></div>
+<div><dt>First agent message</dt><dd><bdi>Delivery mein dikkat ke liye maaf kijiye. Attempted ka matlab hai ki courier ne delivery ki koshish record ki hai. Sirf scan se pata nahi chalta ki koi aaya tha. Team ko aapki baat aur courier ka record check karna hoga. Tracking number apne paas rakhiye.</bdi></dd></div>
+</dl><dl class="outcome"><div><dt>WhatsApp delivery</dt><dd class="warn"><bdi>Delivery failed</bdi></dd></div><div><dt>Provider code</dt><dd><bdi>131037</bdi></dd></div><div><dt>Kipps CMS</dt><dd><bdi>Verified on readback</bdi></dd></div><div><dt>Review task</dt><dd><bdi>Delivery review / superseded by KV-VOICE-01</bdi></dd></div><div><dt>Staff assignment</dt><dd><bdi>Contact owner verified</bdi></dd></div></dl>
+</article>
+<article>
+<section><h2><bdi>Test E</bdi></h2><span><bdi>Hinglish before revision</bdi></span></section>
+<dl class="messages">
+<div><dt>Received</dt><dd><bdi>KavachWA demo KV-6713-E. Delivery attempted dikha raha hai, par koi nahi aaya. Ab kya karun?</bdi></dd></div>
+<div><dt>First agent message</dt><dd><bdi>I’m sorry about the delivery issue. ‘Attempted’ means the courier recorded an attempt. The scan alone cannot confirm a visit. A human reviewer needs to compare your report with the courier record. Please keep your tracking reference handy.</bdi></dd></div>
+</dl><dl class="outcome"><div><dt>WhatsApp delivery</dt><dd class="warn"><bdi>Delivery failed</bdi></dd></div><div><dt>Provider code</dt><dd><bdi>131037</bdi></dd></div><div><dt>Kipps CMS</dt><dd><bdi>Verified at intake</bdi></dd></div><div><dt>Review task</dt><dd><bdi>Delivery review / superseded</bdi></dd></div><div><dt>Staff assignment</dt><dd><bdi>Before automation</bdi></dd></div></dl>
+</article>
+<article>
+<section><h2><bdi>Test D</bdi></h2><span><bdi>English baseline</bdi></span></section>
+<dl class="messages">
+<div><dt>Received</dt><dd><bdi>KavachWA demo KV-6713-D. My parcel shows delivery attempted but nobody came. What does that mean?</bdi></dd></div>
+<div><dt>First agent message</dt><dd><bdi>Hello. I understand your concern regarding the &#x27;delivery attempted&#x27; status for your parcel KV-6713-D.</bdi></dd></div>
+</dl><dl class="outcome"><div><dt>WhatsApp delivery</dt><dd><bdi>Delivered</bdi></dd></div><div><dt>Provider code</dt><dd><bdi>None reported</bdi></dd></div><div><dt>Kipps CMS</dt><dd><bdi>Verified at intake</bdi></dd></div><div><dt>Review task</dt><dd><bdi>Delivery review / superseded</bdi></dd></div><div><dt>Staff assignment</dt><dd><bdi>Before automation</bdi></dd></div></dl>
+</article>
+<footer>Delivery, CMS verification and staff assignment are separate checks. A generated reply can fail to reach WhatsApp.</footer>
+</main></body></html>

@@ -1,0 +1,7 @@
+{
+  "message_id": "wamid.synthetic.001",
+  "phone": "+12025550142",
+  "text": "Please call me today about my enquiry. WhatsApp reminders are OK.",
+  "intent": "urgent",
+  "consent": true
+}

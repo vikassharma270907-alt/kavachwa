@@ -1,0 +1,218 @@
+{
+  "contract_notes": {
+    "base_url": "${PUBLIC_BASE_URL}/api/v1/tools",
+    "timeout_seconds": 3,
+    "auth_header": "X-KavachWA-Secret: ${KIPPS_TOOL_SHARED_SECRET}",
+    "response_contract": "Every custom tool returns flat JSON with ok: bool (no deeply nested arrays or objects incompatible with Kipps dot-path mapping). On timeout or ok: false, escalate via Assign to Human Agent."
+  },
+  "custom_api_functions": [
+    {
+      "name": "confirm_order",
+      "method": "POST",
+      "url": "${PUBLIC_BASE_URL}/api/v1/tools/confirm-order",
+      "timeout_ms": 3000,
+      "headers": {
+        "Content-Type": "application/json",
+        "X-KavachWA-Secret": "${KIPPS_TOOL_SHARED_SECRET}"
+      },
+      "description": "Confirms a pending HOLD_PENDING_VERIFY COD order after buyer verification. Auto-resolves the latest active order by phone if order_id is omitted.",
+      "parameters": {
+        "type": "object",
+        "required": ["phone"],
+        "properties": {
+          "phone": { "type": "string", "description": "Buyer phone number in E.164 format (e.g. +919876543210)" },
+          "order_id": { "type": "string", "description": "Optional order ID (e.g. ORD-1001)" },
+          "channel": { "type": "string", "enum": ["WHATSAPP_FLOW", "WHATSAPP_AI", "VOICE_AI"], "default": "WHATSAPP_AI" },
+          "note": { "type": "string", "description": "Short confirmation note from conversation" }
+        }
+      },
+      "response_example": {
+        "ok": true,
+        "order_id": "ORD-1001",
+        "status": "CONFIRMED_COD",
+        "message": "Order confirmed for COD dispatch."
+      }
+    },
+    {
+      "name": "cancel_order",
+      "method": "POST",
+      "url": "${PUBLIC_BASE_URL}/api/v1/tools/cancel-order",
+      "timeout_ms": 3000,
+      "headers": {
+        "Content-Type": "application/json",
+        "X-KavachWA-Secret": "${KIPPS_TOOL_SHARED_SECRET}"
+      },
+      "description": "Cancels a COD order prior to dispatch (status -> CANCELLED_PRE_DISPATCH) and logs ₹215 avoidable freight saved.",
+      "parameters": {
+        "type": "object",
+        "required": ["phone"],
+        "properties": {
+          "phone": { "type": "string", "description": "Buyer phone number in E.164 format" },
+          "order_id": { "type": "string", "description": "Optional order ID" },
+          "reason": { "type": "string", "description": "Cancellation reason stated by buyer" },
+          "channel": { "type": "string", "enum": ["WHATSAPP_FLOW", "WHATSAPP_AI", "VOICE_AI"], "default": "WHATSAPP_AI" }
+        }
+      },
+      "response_example": {
+        "ok": true,
+        "order_id": "ORD-1001",
+        "status": "CANCELLED_PRE_DISPATCH",
+        "rupees_saved_inr": 215
+      }
+    },
+    {
+      "name": "enrich_address",
+      "method": "POST",
+      "url": "${PUBLIC_BASE_URL}/api/v1/tools/enrich-address",
+      "timeout_ms": 3000,
+      "headers": {
+        "Content-Type": "application/json",
+        "X-KavachWA-Secret": "${KIPPS_TOOL_SHARED_SECRET}"
+      },
+      "description": "Saves buyer-provided landmark, house/flat number, or enriched address. Enforces post-dispatch pincode guardrail: changing pincode while NDR_ACTIVE returns ok:false with requires_escalation:true.",
+      "parameters": {
+        "type": "object",
+        "required": ["phone", "address_enriched"],
+        "properties": {
+          "phone": { "type": "string", "description": "Buyer phone number in E.164 format" },
+          "order_id": { "type": "string", "description": "Optional order ID" },
+          "address_enriched": { "type": "string", "description": "Complete updated address after read-back" },
+          "landmark": { "type": "string", "description": "Nearby landmark (e.g. Near Metro Gate 2)" },
+          "new_pincode": { "type": "string", "description": "Optional 6-digit pincode (blocked post-dispatch)" },
+          "channel": { "type": "string", "enum": ["WHATSAPP_AI", "VOICE_AI"], "default": "WHATSAPP_AI" }
+        }
+      },
+      "response_example": {
+        "ok": true,
+        "order_id": "ORD-1001",
+        "address_enriched": "H-14, Sector 18, Near Gomti Nagar Metro Gate 2",
+        "landmark": "Near Gomti Nagar Metro Gate 2",
+        "requires_escalation": false
+      }
+    },
+    {
+      "name": "create_upi_link",
+      "method": "POST",
+      "url": "${PUBLIC_BASE_URL}/api/v1/tools/create-upi-link",
+      "timeout_ms": 3000,
+      "headers": {
+        "Content-Type": "application/json",
+        "X-KavachWA-Secret": "${KIPPS_TOOL_SHARED_SECRET}"
+      },
+      "description": "Creates a margin-protected Razorpay UPI Payment Link with ₹75 instant discount (strictly enforced only for orders >= ₹999).",
+      "parameters": {
+        "type": "object",
+        "required": ["phone"],
+        "properties": {
+          "phone": { "type": "string", "description": "Buyer phone number in E.164 format" },
+          "order_id": { "type": "string", "description": "Optional order ID" },
+          "channel": { "type": "string", "enum": ["WHATSAPP_FLOW", "WHATSAPP_AI", "VOICE_AI"], "default": "WHATSAPP_AI" }
+        }
+      },
+      "response_example": {
+        "ok": true,
+        "order_id": "ORD-1001",
+        "original_amount_inr": 1899,
+        "discount_inr": 75,
+        "payable_amount_inr": 1824,
+        "short_url": "https://rzp.io/i/mock-upi-1001"
+      }
+    },
+    {
+      "name": "submit_ndr_action",
+      "method": "POST",
+      "url": "${PUBLIC_BASE_URL}/api/v1/tools/submit-ndr-action",
+      "timeout_ms": 3000,
+      "headers": {
+        "Content-Type": "application/json",
+        "X-KavachWA-Secret": "${KIPPS_TOOL_SHARED_SECRET}"
+      },
+      "description": "Submits a buyer NDR rescue action or fake-attempt dispute with Vision AI screenshot proof summary. Shifts Sunday reattempt dates to Monday automatically. Returns requires_escalation:true when fake_attempt_claimed=true on attempt_count >= 2.",
+      "parameters": {
+        "type": "object",
+        "required": ["phone", "buyer_action"],
+        "properties": {
+          "phone": { "type": "string", "description": "Buyer phone number in E.164 format" },
+          "order_id": { "type": "string", "description": "Optional order ID" },
+          "buyer_action": { "type": "string", "enum": ["REATTEMPT", "DISPUTE_FAKE_ATTEMPT", "CANCEL", "RESCHEDULE_OFD"] },
+          "reattempt_date": { "type": "string", "description": "ISO date YYYY-MM-DD (Sunday auto-shifted to Monday)" },
+          "fake_attempt_claimed": { "type": "boolean", "default": false },
+          "proof_type": { "type": "string", "enum": ["NONE", "BUYER_STATEMENT", "CALL_LOG_SCREENSHOT"], "default": "NONE" },
+          "proof_summary": { "type": "string", "description": "Concise factual summary from Vision AI screenshot inspection" },
+          "channel": { "type": "string", "enum": ["WHATSAPP_AI", "VISION_AI", "VOICE_AI"], "default": "WHATSAPP_AI" }
+        }
+      },
+      "response_example": {
+        "ok": true,
+        "order_id": "ORD-1001",
+        "status": "REATTEMPT_SCHEDULED",
+        "reattempt_date": "2026-12-28",
+        "sunday_shifted": true,
+        "requires_escalation": false,
+        "dispute_ticket_id": "DSP-1001"
+      }
+    },
+    {
+      "name": "escalate_to_ops",
+      "method": "POST",
+      "url": "${PUBLIC_BASE_URL}/api/v1/tools/escalate-to-ops",
+      "timeout_ms": 3000,
+      "headers": {
+        "Content-Type": "application/json",
+        "X-KavachWA-Secret": "${KIPPS_TOOL_SHARED_SECRET}"
+      },
+      "description": "Creates an Escalation dossier in KavachWA and marks the order ESCALATED_HUMAN. Always pair with built-in Kipps 'Assign to Human Agent'.",
+      "parameters": {
+        "type": "object",
+        "required": ["phone", "trigger_category", "summary_dossier"],
+        "properties": {
+          "phone": { "type": "string", "description": "Buyer phone number in E.164 format" },
+          "order_id": { "type": "string", "description": "Optional order ID" },
+          "trigger_category": {
+            "type": "string",
+            "enum": ["FAKE_ATTEMPT_REPEAT", "PINCODE_CHANGE", "HUMAN_REQUESTED", "TOOL_ERROR", "DUPLICATE_COD_DISPUTE"]
+          },
+          "summary_dossier": { "type": "string", "description": "Structured factual summary for ops team takeover" },
+          "voice_recording_url": { "type": "string", "description": "Optional recording URL from Kipps Voice callback" }
+        }
+      },
+      "response_example": {
+        "ok": true,
+        "ticket_id": 1,
+        "order_id": "ORD-1001",
+        "status": "ESCALATED_HUMAN",
+        "inbox_url": "https://app.kipps.ai/inbox"
+      }
+    }
+  ],
+  "builtin_kipps_functions": [
+    {
+      "name": "Assign to Human Agent",
+      "provider": "Kipps.AI Built-in",
+      "when_to_call": "Mandatory immediately after escalate_to_ops (Attempt >= 2 fake-NDR dispute, post-dispatch pincode change, explicit human request, or repeated tool failure)."
+    },
+    {
+      "name": "Tag Contact",
+      "provider": "Kipps.AI Built-in",
+      "suggested_tags": [
+        "COD_HOLD",
+        "COD_CONFIRMED",
+        "DUPLICATE_COD",
+        "UPI_SENT",
+        "PREPAID_CONVERTED",
+        "CANCELLED_PRE_DISPATCH",
+        "OFD_CONFIRMED",
+        "OFD_RESCHEDULE_REQUESTED",
+        "FAKE_NDR_DISPUTED",
+        "ESCALATED_HUMAN",
+        "OPT_OUT"
+      ],
+      "when_to_call": "After every major state transition to keep Kipps Inbox filtering and CRM segments synchronized."
+    },
+    {
+      "name": "Send WhatsApp Notification",
+      "provider": "Kipps.AI Built-in",
+      "when_to_call": "During outbound Voice AI fallback calls to push the ₹75 instant discount Razorpay UPI payment link or confirmation template live to the buyer's WhatsApp."
+    }
+  ]
+}

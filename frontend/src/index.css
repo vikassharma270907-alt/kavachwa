@@ -1,0 +1,117 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+    background-color: #0b1120;
+    color: #f8fafc;
+    font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  }
+
+  * {
+    border-color: rgba(148, 163, 184, 0.14);
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Precision thin scrollbars for dark ops consoles */
+.ops-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(148, 163, 184, 0.22) transparent;
+}
+.ops-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+.ops-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.ops-scroll::-webkit-scrollbar-thumb {
+  background-color: rgba(148, 163, 184, 0.22);
+  border-radius: 9999px;
+}
+.ops-scroll::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(148, 163, 184, 0.36);
+}
+
+/* Custom precision sliders for ROI calculator */
+input[type='range'].ops-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 4px;
+  border-radius: 9999px;
+  outline: none;
+  cursor: pointer;
+}
+input[type='range'].ops-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 9999px;
+  background: #f8fafc;
+  border: 2px solid #10b981;
+  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.18);
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+input[type='range'].ops-slider::-webkit-slider-thumb:hover {
+  transform: scale(1.08);
+  box-shadow: 0 0 0 5px rgba(16, 185, 129, 0.24);
+}
+input[type='range'].ops-slider::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border-radius: 9999px;
+  background: #f8fafc;
+  border: 2px solid #10b981;
+  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.18);
+  cursor: pointer;
+}
+
+/* Dark theme tweak for native HTML5 audio player */
+audio.ops-audio {
+  color-scheme: dark;
+  border-radius: 8px;
+}
+audio.ops-audio::-webkit-media-controls-panel {
+  background-color: #0f172a;
+}
+
+@keyframes subtlePulse {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.45;
+    transform: scale(0.92);
+  }
+}
+
+.live-dot-pulse {
+  animation: subtlePulse 1.8s ease-in-out infinite;
+}
+
+@keyframes slideInTop {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.audit-row-enter {
+  animation: slideInTop 180ms ease-out;
+}

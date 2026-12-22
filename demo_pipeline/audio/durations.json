@@ -1,0 +1,83 @@
+{
+  "source": "voicebox",
+  "voicebox_url": "http://127.0.0.1:17493",
+  "profile_name": "vikas voice",
+  "profile_id": "904a4d18-c034-4e2c-83ff-4fc43fbf03ab",
+  "total_audio_seconds": 201.116,
+  "total_video_estimate_seconds": 205.616,
+  "slides": [
+    {
+      "id": 1,
+      "slug": "cod_rto_crisis",
+      "title": "The \u20b9695/Parcel COD RTO Crisis",
+      "file": "slide_01.wav",
+      "duration_seconds": 23.971,
+      "text": "Every day, Indian D2C brands lose twenty-five to forty percent of Cash-on-Delivery orders to Return-to-Origin. Each failed parcel burns two hundred fifteen rupees in direct freight and packaging, and six hundred ninety-five rupees after customer acquisition. Manual calls cost fifteen rupees each and barely reach thirty-five percent of buyers. Meet KavachWA, built for Kipps AI Season Two, Track Two and Three."
+    },
+    {
+      "id": 2,
+      "slug": "introducing_kavachwa",
+      "title": "Introducing KavachWA",
+      "file": "slide_02.wav",
+      "duration_seconds": 23.504,
+      "text": "KavachWA is a six-step autonomous multilingual WhatsApp-first RTO Shield and Fake-NDR Rescue engine, orchestrated natively on Kipps Flow, AI Agents, Voice AI, and shared Inbox. It verifies risky COD orders, catches duplicates, converts buyers to prepaid UPI, sends morning delivery pings, disputes fake courier attempts, and escalates complex cases with complete dossiers."
+    },
+    {
+      "id": 3,
+      "slug": "four_tier_architecture",
+      "title": "4-Tier Guardrailed Architecture",
+      "file": "slide_03.wav",
+      "duration_seconds": 21.114,
+      "text": "We separate deterministic financial guardrails from conversational AI across four tiers. Tier one is Kipps Flow, Hinglish WhatsApp AI, Vision AI, and Voice fallback. Tier two is FastAPI with SQLite audit logs and live SSE streaming. Tier three holds our risk engine, HMAC-verified Razorpay links, and Shiprocket hooks. Tier four is the Merchant Control Tower."
+    },
+    {
+      "id": 4,
+      "slug": "flow_risk_duplicate_hinglish",
+      "title": "Live Flow 1 \u2014 Risk Scoring, Duplicate Shield & Voice Notes",
+      "file": "slide_04.wav",
+      "duration_seconds": 23.081,
+      "text": "Here is a live eighteen hundred ninety-nine rupee Tier-three COD order. Our deterministic risk engine flags it at seventy-five out of one hundred for high-RTO pincode, missing landmark, and high ticket size. A duplicate twenty-four-hour velocity check adds thirty more points. Before printing an AWB, KavachWA triggers a Meta Utility template and handles Hinglish voice-note address read-back."
+    },
+    {
+      "id": 5,
+      "slug": "flow_razorpay_upi",
+      "title": "Live Flow 2 \u2014 Margin-Protected 1-Click UPI Conversion",
+      "file": "slide_05.wav",
+      "duration_seconds": 21.111,
+      "text": "Once the address is verified, KavachWA unlocks a one-click Razorpay UPI payment link with a seventy-five rupee instant discount, strictly capped below the two hundred fifteen rupee freight loss. When the buyer pays, our backend validates the raw-body HMAC signature on payment link paid, marks the order prepaid converted, and immediately releases the AWB."
+    },
+    {
+      "id": 6,
+      "slug": "flow_proactive_fake_ndr",
+      "title": "Live Flow 3 \u2014 Proactive Ping & Vision AI Fake-NDR Rescue",
+      "file": "slide_06.wav",
+      "duration_seconds": 21.778,
+      "text": "On delivery morning, KavachWA sends a proactive Out-for-Delivery ping so buyers confirm availability early. If a courier logs a fake attempt-two NDR, the buyer taps Nobody Came and uploads a call-log screenshot. Kipps Vision AI verifies zero incoming calls, flags the fake attempt, and schedules a non-Sunday Shiprocket reattempt, shifting Sunday dates automatically to Monday."
+    },
+    {
+      "id": 7,
+      "slug": "flow_voice_escalation",
+      "title": "Live Flow 4 \u2014 Outbound Voice AI & Smart Escalation",
+      "file": "slide_07.wav",
+      "duration_seconds": 21.372,
+      "text": "If a high-risk buyer stays unresponsive for two minutes, Kipps triggers an outbound Hinglish Voice AI call powered by Sarvam and Deepgram. Completed calls log transcripts and recorded audio straight into the audit trail. On repeat attempt-two disputes or post-dispatch pincode changes, KavachWA stops automation and executes Assign to Human Agent with a full dossier."
+    },
+    {
+      "id": 8,
+      "slug": "control_tower_economics",
+      "title": "Merchant Control Tower & Unit Economics",
+      "file": "slide_08.wav",
+      "duration_seconds": 24.386,
+      "text": "Our Merchant Control Tower streams every AI decision, Razorpay webhook, and escalation over live SSE, paired with an interactive ROI calculator and pincode heatmap. At eleven point five paise per Meta Utility template, total verification costs seventy-three paise\u2014ninety-five percent cheaper than manual calls\u2014delivering one point five three lakh direct cash surplus and four point three lakh CAC-adjusted uplift monthly."
+    },
+    {
+      "id": 9,
+      "slug": "production_readiness_close",
+      "title": "Production Readiness & Close",
+      "file": "slide_09.wav",
+      "duration_seconds": 20.8,
+      "text": "KavachWA is ready for production today with zero-flake mock toggles alongside live Shiprocket and Razorpay credentials, eight out of eight passing end-to-end pytest workflows, and over four hundred thirty-five of one thousand Kipps credits reserved. Protect every parcel, rescue every fake NDR, and turn COD chaos into prepaid revenue with KavachWA."
+    }
+  ],
+  "tempo_applied": 1.37
+}

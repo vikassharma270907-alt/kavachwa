@@ -1,0 +1,43 @@
+*{box-sizing:border-box}
+body{margin:0;color:#143e35;background:#f5f6ee;font:16px/1.5 "Segoe UI",system-ui,sans-serif}
+.wrap{width:min(1100px,92%);margin:auto}
+header{background:#103b33;color:white;padding:17px 0}
+.bar,strong,.row,.check{display:flex;align-items:center;gap:12px}
+.bar{justify-content:space-between}
+header span,#clock{font-size:14px;font-weight:600;color:#d4ec98}
+strong{font-size:21px;letter-spacing:-.6px}
+.heading{margin-top:34px;flex-wrap:wrap}
+h1,h2,p,dl,dd,ol{margin:0}
+h1{font-size:clamp(30px,4vw,46px);letter-spacing:-.045em;line-height:1.2}
+h2{font-size:20px;letter-spacing:-.4px}
+.intro,#empty{color:#50645b;margin-top:9px}
+.layout{display:grid;grid-template-columns:1fr 1.09fr;align-items:start;gap:22px;margin:26px 0 60px}
+section{background:white;border:1px solid #d9e0d5;padding:clamp(18px,3vw,30px);border-radius:16px;min-width:0}
+.layout>div{min-width:0}
+button,input,select,textarea{font:inherit;color:inherit;accent-color:#125848}
+button,select,textarea{border:1px solid #abbdb3;background:white;border-radius:8px;padding:10px 14px;min-height:46px}
+button{font-weight:600;cursor:pointer;line-height:1.25}
+button:hover:enabled{background:#e1efde;color:#103b33}
+button:disabled{cursor:default;opacity:.52}
+:focus-visible{outline:3px solid #db8412;outline-offset:3px}
+label{display:block;font-weight:600;margin:20px 0 7px}
+select,textarea,.primary{width:100%;display:block}
+textarea{resize:vertical;min-height:105px}
+.check{font-weight:400;gap:9px;margin:18px 0}
+input{width:19px;height:19px;margin:0;flex-shrink:0}
+.primary,.state{background:#123e36;color:white}
+.row{margin-top:12px;flex-wrap:wrap}
+.row button{flex:1 1 135px}
+#stage{color:#def4a9;font:clamp(32px,4vw,47px)/1.25 Georgia,serif;margin:8px 0 18px}
+dl{display:grid;grid-template-columns:repeat(3,1fr);border-block:1px solid #547168;padding:14px 0;gap:6px}
+dt{font-size:14px;color:#d7e3df}
+dd{font-size:26px;font-weight:600;font-variant-numeric:tabular-nums}
+#note{margin:16px 0}
+.state button{background:transparent;border-color:#a3beb6}
+#next{color:#123e36;background:#d4ec98}
+#next:hover:enabled{background:white}
+.log{margin-top:20px}
+ol{padding:0;list-style:none;max-height:385px;overflow:auto}
+li{border-top:1px solid #dfe6dc;margin-top:14px;padding-top:12px;overflow-wrap:anywhere}
+li span{color:#586f65;font-size:14px;display:block;margin-bottom:4px}
+@media(max-width:780px){.layout{grid-template-columns:1fr}.heading{margin-top:22px}strong{font-size:18px}header span{font-size:13px}dt{font-size:13px}}

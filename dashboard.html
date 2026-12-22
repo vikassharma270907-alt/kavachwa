@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Callback Desk · Offline practice</title>
+<link rel="stylesheet" href="/dashboard.css">
+<script defer src="/dashboard.js"></script>
+</head>
+<body>
+<header><div class="wrap bar">
+<strong><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#d4ec98"/><path d="M8 10h16M8 16h11M8 22h6m6-1 3 3 4-7" stroke="#123e36" stroke-width="2.4" fill="none"/></svg>Callback Desk</strong>
+<span>Offline practice</span>
+</div></header>
+<main class="wrap">
+<div class="bar heading"><h1>Callback workspace</h1><button id="reset" disabled>Reset session</button></div>
+<p class="intro">One fictional customer. Use sample details only. All reminders are local previews.</p>
+<div class="layout">
+<section>
+<h2>Incoming request</h2>
+<form id="form">
+<label for="example">Try an example</label>
+<select id="example">
+<option value="Please call me today about my enquiry.">Same-day callback</option>
+<option value="Please call me tomorrow.">Standard callback</option>
+<option value="मुझे आज कॉल करें">Hindi · urgent</option>
+<option value="Mujhe aaj call karo">Hinglish · urgent</option>
+<option value="Parcel marked attempted, but nobody came. Call me today.">Disputed delivery · English</option>
+<option value="Delivery attempted dikha raha hai, par koi nahi aaya.">Disputed delivery · Hinglish</option>
+<option value="पार्सल की डिलीवरी के लिए कोई नहीं आया।">Disputed delivery · Hindi</option>
+<option value="I need to speak to a manager.">Supervisor request</option>
+<option value="My issue is resolved.">Already resolved</option>
+</select>
+<label for="message">Customer message</label>
+<textarea id="message" rows="4" maxlength="2000" required>Please call me today about my enquiry.</textarea>
+<label class="check"><input type="checkbox" id="consent">Customer agreed to two reminders</label>
+<button class="primary" id="submit" disabled>Process request</button>
+</form>
+<div class="row"><button id="replay" disabled>Replay same ID</button><button id="stop" disabled>Simulate STOP</button></div>
+</section>
+<div>
+<section class="state">
+<div class="bar"><h2>Contact stage</h2><span id="clock">+0 min</span></div>
+<p id="stage">New</p>
+<dl><div><dt>Open tasks</dt><dd id="tasks">0</dd></div><div><dt>Duplicates</dt><dd id="duplicates">0</dd></div><div><dt>Previews</dt><dd id="previews">0</dd></div></dl>
+<p id="note" role="status">Connecting to local practice…</p>
+<div class="row"><button id="next" disabled>Next reminder</button><button id="close" disabled>Close task</button></div>
+</section>
+<section class="log"><h2>Activity</h2><p id="empty">Process a request to start the timeline.</p><ol id="events"></ol></section>
+</div>
+</div>
+</main>
+</body>
+</html>

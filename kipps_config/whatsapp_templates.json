@@ -1,0 +1,122 @@
+{
+  "meta_category_note": "All templates are strictly Meta UTILITY category (₹0.115/msg India rate card vs ₹0.8631/msg Marketing — 86.7% lower cost). Submit under the approved WhatsApp Business Account display name before live sends.",
+  "templates": [
+    {
+      "name": "kavachwa_cod_verify_v1",
+      "category": "UTILITY",
+      "language": "en",
+      "header": {
+        "type": "TEXT",
+        "text": "Order Verification Required"
+      },
+      "body": "Hi {{1}}, please confirm your Cash on Delivery order #{{2}} for {{3}} (₹{{4}}). Delivery address: {{5}}. Reply with a nearby landmark to help avoid dispatch delays, or pay online via UPI for an instant ₹75 discount on orders ₹999+.",
+      "variables": [
+        "customer_name",
+        "order_id",
+        "item_summary",
+        "cod_amount_inr",
+        "address_summary"
+      ],
+      "buttons": [
+        {
+          "type": "QUICK_REPLY",
+          "text": "Confirm COD Order"
+        },
+        {
+          "type": "QUICK_REPLY",
+          "text": "Pay UPI & Save ₹75"
+        },
+        {
+          "type": "QUICK_REPLY",
+          "text": "Cancel Order"
+        }
+      ],
+      "footer": "KavachWA Order Verification · Reply STOP to opt out"
+    },
+    {
+      "name": "kavachwa_ofd_ping_v1",
+      "category": "UTILITY",
+      "language": "en",
+      "header": {
+        "type": "TEXT",
+        "text": "Out for Delivery Today"
+      },
+      "body": "Hi {{1}}, your order #{{2}} (AWB: {{3}}) is out for delivery today with {{4}}. Amount to pay on delivery: ₹{{5}}. Please confirm your availability so our courier completes delivery on the first attempt.",
+      "variables": [
+        "customer_name",
+        "order_id",
+        "awb_code",
+        "courier_name",
+        "cod_amount_inr"
+      ],
+      "buttons": [
+        {
+          "type": "QUICK_REPLY",
+          "text": "I'm Available"
+        },
+        {
+          "type": "QUICK_REPLY",
+          "text": "Reschedule Tomorrow"
+        }
+      ],
+      "footer": "KavachWA Proactive Delivery Alert · Reply STOP to opt out"
+    },
+    {
+      "name": "kavachwa_ndr_rescue_v1",
+      "category": "UTILITY",
+      "language": "en",
+      "header": {
+        "type": "TEXT",
+        "text": "Delivery Attempt Update"
+      },
+      "body": "Hi {{1}}, courier {{2}} marked delivery attempt #{{3}} for order #{{4}} (AWB: {{5}}) as unsuccessful ({{6}}). Please tell us what happened so we can schedule a reattempt or raise a dispute right away.",
+      "variables": [
+        "customer_name",
+        "courier_name",
+        "attempt_count",
+        "order_id",
+        "awb_code",
+        "reason_code"
+      ],
+      "buttons": [
+        {
+          "type": "QUICK_REPLY",
+          "text": "Nobody Came"
+        },
+        {
+          "type": "QUICK_REPLY",
+          "text": "Reschedule Delivery"
+        },
+        {
+          "type": "QUICK_REPLY",
+          "text": "Cancel Order"
+        }
+      ],
+      "footer": "KavachWA Delivery Support · You may share a call-log screenshot"
+    },
+    {
+      "name": "kavachwa_upi_confirmed_v1",
+      "category": "UTILITY",
+      "language": "en",
+      "header": {
+        "type": "TEXT",
+        "text": "Prepaid Payment Confirmed"
+      },
+      "body": "Thank you {{1}}! We received your UPI payment of ₹{{2}} for order #{{3}} (₹{{4}} instant prepaid discount applied). Payment Ref: {{5}}. Your order is now marked PREPAID and prioritized for dispatch.",
+      "variables": [
+        "customer_name",
+        "payable_amount_inr",
+        "order_id",
+        "discount_inr",
+        "razorpay_payment_id"
+      ],
+      "buttons": [
+        {
+          "type": "QUICK_REPLY",
+          "text": "Track Order"
+        }
+      ],
+      "footer": "KavachWA Order Confirmation"
+    }
+  ]
+}
