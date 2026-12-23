@@ -1,14 +1,19 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { KeyboardEvent as ReactKeyboardEvent } from 'react';
-import { BarChart3, CheckCircle2, LayoutDashboard, MessageCircle, Shield, XCircle } from 'lucide-react';
+import { BarChart3, CheckCircle2, KeyRound, LayoutDashboard, MessageCircle, Shield, XCircle } from 'lucide-react';
 import {
   EMPTY_STATE,
+  clearAdminToken,
   downloadEvidencePack,
   fetchDashboardState,
   getStreamUrl,
+  hasAdminToken,
+  isAdminAuthError,
   normalizeState,
   postAction,
+  setAdminToken,
 } from './api';
+import { AdminTokenModal } from './components/AdminTokenModal';
 import { AnalyticsRoiTab } from './components/AnalyticsRoiTab';
 import { BuyerJourney } from './components/BuyerJourney';
 import { ComplianceStrip } from './components/ComplianceStrip';
@@ -77,10 +82,15 @@ export default function App() {
   const [sceneProgress, setSceneProgress] = useState<SceneProgress | null>(null);
   const [toast, setToast] = useState<ToastMessage | null>(null);
   const [lastError, setLastError] = useState<string | null>(null);
+  const [tokenModalOpen, setTokenModalOpen] = useState(false);
+  const [tokenSaved, setTokenSaved] = useState<boolean>(() => hasAdminToken());
+  const [tokenError, setTokenError] = useState<string | null>(null);
+  const [pendingActionLabel, setPendingActionLabel] = useState<string | null>(null);
 
   const toastTimerRef = useRef<number | null>(null);
   const demoTimerRef = useRef<number | null>(null);
   const refreshTimerRef = useRef<number | null>(null);
+  const pendingRetryRef = useRef<(() => Promise<void>) | null>(null);
   // While the scripted demo runs, the Buyer journey follows the order each scene is about,
   // until the operator picks an order by hand.
   const followLiveRef = useRef(true);
@@ -225,6 +235,48 @@ export default function App() {
     };
   }, [refreshState, scheduleRefresh, finishDemo, armDemoSafety]);
 
+  const promptForAdminToken = useCallback((label: string, message: string, retry: () => Promise<void>) => {
+    pendingRetryRef.current = retry;
+    setPendingActionLabel(label);
+    setTokenError(message);
+    setTokenModalOpen(true);
+  }, []);
+
+  const handleSaveAdminToken = useCallback(
+    (token: string) => {
+      setAdminToken(token);
+      setTokenSaved(hasAdminToken());
+      setTokenError(null);
+      const retry = pendingRetryRef.current;
+      pendingRetryRef.current = null;
+      setPendingActionLabel(null);
+      setTokenModalOpen(false);
+      if (retry) {
+        void retry();
+      } else {
+        showToast('success', 'Admin token saved for this tab session.');
+      }
+    },
+    [showToast],
+  );
+
+  const handleClearAdminToken = useCallback(() => {
+    clearAdminToken();
+    setTokenSaved(false);
+    setTokenError(null);
+    pendingRetryRef.current = null;
+    setPendingActionLabel(null);
+    setTokenModalOpen(false);
+    showToast('info', 'Admin token cleared from this tab session.');
+  }, [showToast]);
+
+  const handleCloseAdminTokenModal = useCallback(() => {
+    pendingRetryRef.current = null;
+    setPendingActionLabel(null);
+    setTokenError(null);
+    setTokenModalOpen(false);
+  }, []);
+
   const handleSimulatorTrigger = useCallback(
     async (actionKey: string, endpoint: string, label: string) => {
       const isFullDemo = actionKey === 'full-demo';
@@ -243,16 +295,20 @@ export default function App() {
         await refreshState();
         if (isFullDemo) armDemoSafety();
       } catch (err) {
-        showToast('error', `${label}: ${err instanceof Error ? err.message : 'action failed'}`);
         if (isFullDemo) {
           setDemoRunning(false);
           setSceneProgress(null);
+        }
+        if (isAdminAuthError(err)) {
+          promptForAdminToken(label, err.message, () => handleSimulatorTrigger(actionKey, endpoint, label));
+        } else {
+          showToast('error', `${label}: ${err instanceof Error ? err.message : 'action failed'}`);
         }
       } finally {
         setActiveAction(null);
       }
     },
-    [refreshState, showToast, armDemoSafety],
+    [refreshState, showToast, armDemoSafety, promptForAdminToken],
   );
 
   const openOrder = useCallback((orderId: string) => {
@@ -276,10 +332,18 @@ export default function App() {
         showToast('success', `ESC-${escalationId} resolved (${resolutionAction.toLowerCase().replace(/_/g, ' ')}).`);
         await refreshState();
       } catch (err) {
-        showToast('error', err instanceof Error ? err.message : 'Unable to resolve the escalation');
+        if (isAdminAuthError(err)) {
+          promptForAdminToken(
+            `Resolve ESC-${escalationId}`,
+            err.message,
+            () => handleResolveEscalation(escalationId, resolutionAction),
+          );
+        } else {
+          showToast('error', err instanceof Error ? err.message : 'Unable to resolve the escalation');
+        }
       }
     },
-    [refreshState, showToast],
+    [refreshState, showToast, promptForAdminToken],
   );
 
   const handleDownloadEvidence = useCallback(
@@ -381,6 +445,29 @@ export default function App() {
           >
             Kipps CRM: {crmMode}
           </div>
+          <button
+            type="button"
+            onClick={() => {
+              setTokenError(null);
+              setPendingActionLabel(null);
+              pendingRetryRef.current = null;
+              setTokenModalOpen(true);
+            }}
+            aria-label={tokenSaved ? 'Manage saved admin token' : 'Set admin token'}
+            title={
+              tokenSaved
+                ? 'X-Admin-Token saved in this tab session (click to update or clear)'
+                : 'Set runtime X-Admin-Token for protected dashboard and simulator writes'
+            }
+            className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#38BDF8] ${
+              tokenSaved
+                ? 'border-[#10B981]/35 bg-[#10B981]/12 text-[#6EE7B7] hover:bg-[#10B981]/20'
+                : 'border-borderSubtle bg-[#111827] text-[#94A3B8] hover:text-[#F8FAFC] hover:bg-[#162033]'
+            }`}
+          >
+            <KeyRound className="h-3 w-3 shrink-0" aria-hidden="true" />
+            <span className="hidden sm:inline">{tokenSaved ? 'Token set' : 'Admin token'}</span>
+          </button>
           <div
             className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium ${
               sseConnected
@@ -469,6 +556,16 @@ export default function App() {
           </div>
         )}
       </main>
+
+      <AdminTokenModal
+        open={tokenModalOpen}
+        hasToken={tokenSaved}
+        initialError={tokenError}
+        pendingLabel={pendingActionLabel}
+        onSave={handleSaveAdminToken}
+        onClear={handleClearAdminToken}
+        onClose={handleCloseAdminTokenModal}
+      />
 
       {toast && !PRESENT_MODE && (
         <div
