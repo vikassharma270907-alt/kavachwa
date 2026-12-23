@@ -3,10 +3,13 @@
 import asyncio
 from contextlib import asynccontextmanager, suppress
 
+import hmac
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 
-from app.config import settings
+from app.config import settings, validate_production_secrets
 from app.database import create_db_and_tables
 from app.routers import agent_tools, dashboard, simulator, webhooks
 from app.services.followups import scheduler_loop
@@ -14,7 +17,8 @@ from app.services.followups import scheduler_loop
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
-    """Create tables, then run the follow-up scheduler for the app's lifetime."""
+    """Validate live secrets, create tables, then run the follow-up scheduler."""
+    validate_production_secrets(settings)
     create_db_and_tables()
     stop = asyncio.Event()
     task = asyncio.create_task(scheduler_loop(stop)) if settings.FOLLOWUP_SCHEDULER_ENABLED else None
@@ -39,6 +43,26 @@ app = FastAPI(
 )
 
 _allowed_origins = [o.strip() for o in (settings.ALLOWED_ORIGINS or "").split(",") if o.strip()]
+
+@app.middleware("http")
+async def guard_dashboard_writes(request, call_next):
+    """Keep a public deployment read-only unless the admin token is supplied."""
+    token = get_settings_token()
+    if (
+        token
+        and request.method not in ("GET", "HEAD", "OPTIONS")
+        and request.url.path.startswith(("/api/v1/dashboard", "/api/v1/simulator"))
+    ):
+        supplied = request.headers.get("x-admin-token", "")
+        if not hmac.compare_digest(supplied.encode(), token.encode()):
+            return JSONResponse({"detail": "Admin token required"}, status_code=401)
+    return await call_next(request)
+
+
+def get_settings_token() -> str:
+    from app.config import settings, validate_production_secrets
+    return settings.KAVACH_ADMIN_TOKEN.strip()
+
 
 app.add_middleware(
     CORSMiddleware,

@@ -3,6 +3,8 @@
 from functools import lru_cache
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+DEFAULT_RAZORPAY_WEBHOOK_SECRET = "dev_razorpay_webhook_secret"
+
 
 class Settings(BaseSettings):
     """KavachWA configuration supporting mock-first local development."""
@@ -28,6 +30,9 @@ class Settings(BaseSettings):
     KIPPS_WORKFLOW_VOICE_FALLBACK_URL: str = ""
     KIPPS_WORKFLOW_OPS_ALERT_URL: str = ""
     KIPPS_TOOL_SHARED_SECRET: str = ""
+
+    # When set, dashboard and simulator writes need the X-Admin-Token header.
+    KAVACH_ADMIN_TOKEN: str = ""
     KIPPS_INBOX_URL: str = "https://app.kipps.ai/inbox"
 
     # Kipps Contacts CRM sync: off | mock | live. Mock records the exact upsert
@@ -42,14 +47,18 @@ class Settings(BaseSettings):
     RAZORPAY_MOCK_MODE: bool = True
     RAZORPAY_KEY_ID: str = ""
     RAZORPAY_KEY_SECRET: str = ""
-    RAZORPAY_WEBHOOK_SECRET: str = "dev_razorpay_webhook_secret"
+    RAZORPAY_WEBHOOK_SECRET: str = DEFAULT_RAZORPAY_WEBHOOK_SECRET
     UPI_DISCOUNT_INR: int = 75
     UPI_MIN_ORDER_INR: int = 999
+
+    # Storefront order-created webhook HMAC secret (optional in mock mode)
+    ORDER_CREATED_WEBHOOK_SECRET: str = ""
 
     # Courier / Shiprocket integration
     MOCK_COURIER_MODE: bool = True
     SHIPROCKET_EMAIL: str = ""
     SHIPROCKET_PASSWORD: str = ""
+    COURIER_WEBHOOK_SECRET: str = ""
     COURIER_WEBHOOK_API_KEY: str = ""
 
     # Automated follow-up cadence (seconds). Defaults are demo-speed; the
@@ -95,6 +104,32 @@ def is_placeholder(value: str | None) -> bool:
     """True when a config value is blank or still the .env.example placeholder."""
     cleaned = (value or "").strip()
     return (not cleaned) or cleaned.upper().startswith("PASTE_")
+
+
+def is_live_mode(cfg: Settings | None = None) -> bool:
+    """True when any integration is configured outside mock mode."""
+    target = cfg or settings
+    crm_live = (target.KIPPS_CRM_MODE or "mock").strip().lower() == "live"
+    return crm_live or (not target.RAZORPAY_MOCK_MODE) or (not target.MOCK_COURIER_MODE)
+
+
+def validate_production_secrets(cfg: Settings | None = None) -> None:
+    """Fail fast outside mock mode if required webhook or tool secrets are missing/default."""
+    target = cfg or settings
+    if not is_live_mode(target):
+        return
+    errors: list[str] = []
+    rzp_secret = (target.RAZORPAY_WEBHOOK_SECRET or "").strip()
+    if is_placeholder(rzp_secret) or rzp_secret == DEFAULT_RAZORPAY_WEBHOOK_SECRET:
+        errors.append("RAZORPAY_WEBHOOK_SECRET must be set to a non-default secret")
+    if is_placeholder(target.KIPPS_TOOL_SHARED_SECRET):
+        errors.append("KIPPS_TOOL_SHARED_SECRET must be set")
+    if is_placeholder(target.COURIER_WEBHOOK_SECRET) and is_placeholder(target.COURIER_WEBHOOK_API_KEY):
+        errors.append("COURIER_WEBHOOK_SECRET must be set")
+    if errors:
+        raise RuntimeError(
+            "Refusing to start outside mock mode with unsafe secrets: " + "; ".join(errors)
+        )
 
 
 def live_send_allowed(phone: str | None) -> bool:
