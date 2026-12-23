@@ -109,7 +109,7 @@ URL options: `?tab=journey`, `?pace=2` (slower scripted demo), `?present` (no to
 
 ```powershell
 cd backend
-.\.venv\Scripts\python.exe -m pytest -q          # 45 tests: CRM sync, follow-ups, escalation, guardrails, e2e
+.\.venv\Scripts\python.exe -m pytest -q          # 132 tests: CRM sync, follow-ups, escalation, holdout, security, e2e, audit
 cd ..
 py -3.12 -m unittest discover -q                 # 87 legacy tests (Callback Desk archive)
 cd frontend
@@ -119,9 +119,10 @@ npm run build                                    # type-check and production bui
 ## Connect a real Kipps workspace
 
 1. Copy `.env.example` to `backend/.env`. With the defaults nothing leaves the machine.
-2. Provision the custom fields and tags (zero credits; needs `KIPPS_API_KEY`):
+2. Provision or audit the Kipps workspace (zero credits; needs `KIPPS_API_KEY`):
    ```powershell
    .\tools\Invoke-KippsSetup.ps1           # dry run: checks credentials and lists what is missing
+   .\tools\Invoke-KippsSetup.ps1 -Audit    # read-only audit of fields, tags, templates, agents, workflows, voicebots
    .\tools\Invoke-KippsSetup.ps1 -Apply    # creates 12 kavach_* fields and 23 tags
    ```
    The script decrypts the key from `.env.kipps.xml` (Windows DPAPI) into the process only.
@@ -132,8 +133,10 @@ npm run build                                    # type-check and production bui
 4. Create workflows with an API/Webhook trigger and paste their URLs into the
    `KIPPS_WORKFLOW_*_URL` settings. Set the Voice AI post-call webhook to
    `<PUBLIC_BASE_URL>/api/v1/webhooks/kipps-voice-complete`.
-5. Set `KIPPS_CRM_MODE=live` and put your test phone in `KIPPS_SEND_ALLOWLIST`. Only
-   allowlisted phones receive live sends or live contact writes.
+5. Set `KIPPS_CRM_MODE=live` to enable live **Contacts API** writes (tags and custom fields).
+   To enable live outbound **WhatsApp/workflow and Voice AI triggers**, configure
+   `KIPPS_API_KEY` and the `KIPPS_WORKFLOW_*_URL` webhook URLs above. Both paths are gated by
+   `KIPPS_SEND_ALLOWLIST`: only allowlisted phones receive live sends or live contact writes.
 
 ## Architecture
 
@@ -160,10 +163,40 @@ Details, data model, follow-up schedule and escalation rules: [docs/BLUEPRINT.md
 
 ## Honest status
 
-* The Kipps workspace fields and tags are real (created on 23 Dec 2026 through the Contacts API).
-* WhatsApp sends from the hackathon number fail with Meta error 131037 until the display name
-  is approved, so the demo runs with `KIPPS_CRM_MODE=mock`: contact upserts are recorded with
-  the exact payload the Contacts API receives.
+* **Kipps workspace read-only audit (23 Dec 2026, zero credits):** `Invoke-KippsSetup.ps1 -Audit`
+  confirmed valid API key (`HTTP 200`), **12/12** custom fields, **23/23** tags, and **1** live
+  contact (verified live upsert with `KIPPS_CRM_MODE=live`, masked `+91****5825`, `HTTP 200` /
+  `SYNCED`, all 12 fields and state tags written).
+* **Meta WhatsApp profile (approved, no `131037` warning):** on 23 Dec 2026, the WhatsApp
+  Profile check showed display name `Vikas sharma` **approved**, account mode `LIVE`, quality
+  `GREEN`, WABA review `APPROVED`, and messaging limit `TIER_250`, with no `131037` warning.
+  Earlier Callback Desk tests on 20 Dec 2026 hit error `131037` before display-name approval;
+  those historical logs stay untouched in `docs/legacy_callback_desk_README.md` and
+  `KavachWA-evidence.html`.
+* **What mock settings actually control:** `KIPPS_CRM_MODE=mock` (the demo default) controls
+  **Contacts API sync only** — it records the exact contact upsert payloads locally instead of
+  calling Kipps. Outbound **WhatsApp/workflow and Voice AI triggers** are controlled separately
+  by `KIPPS_API_KEY`, `KIPPS_WORKFLOW_*_URL`, and `KIPPS_SEND_ALLOWLIST` (all blank by default
+  in the demo, so `trigger_workflow` returns `mock_skipped`). The uploaded demo video was
+  recorded before the 23 Dec 2026 display-name approval check.
+* **Live Kipps templates, agents, workflows, and voicebots (23 Dec 2026):**
+  * **Templates (10 submitted, all `PENDING`, `rejected_reason: NONE`):** 9 are classified
+    **`UTILITY`**, while `kavachwa_cod_verify_v1` (English) matches `whatsapp_templates.json`
+    verbatim yet was reclassified by Meta as **`MARKETING`** (₹0.8631 vs ₹0.115 in India —
+    flagged for recategorization or wording revision before scaling).
+  * **WhatsApp agent:** 1 agent exists (`Callback Desk`, `template_count: 10`), not yet
+    configured with KavachWA's 7 API functions and prompt.
+  * **Workflow campaigns:** **0** created in Kipps yet (`KIPPS_WORKFLOW_*_URL` blank).
+  * **Voice AI:** 1 bot exists (`KavachWA Hinglish Support`); previously rehearsed on the legacy
+    21 Dec 2026 Callback Desk one-use local receiver (`KV-VOICE-02`), not yet verified against
+    KavachWA's hosted `/api/v1/webhooks/kipps-voice-complete` endpoint.
+  * Live outbound WhatsApp message delivery, live AI agent tool calls, live workflow triggers,
+    and live KavachWA voice calls have not yet been verified end-to-end against the approved
+    number.
+* **Live Render demo check (23 Dec 2026):** `kavachwa-frontend.onrender.com` returned `HTTP 200`;
+  `kavachwa-backend.onrender.com/api/v1/health` returned `HTTP 200` (`mock` mode, scheduler on),
+  and `/api/v1/dashboard/kipps-status` confirmed `api_key_configured: false`, `crm_mode: "mock"`,
+  all 6 workflows `false`, `send_allowlist_size: 0`, and `tool_secret_required: true`.
 * Razorpay and Shiprocket run in mock mode by default. Vision AI and voice-note transcription
   are Kipps features; the simulator supplies their outputs and calls the same tool code.
 * Savings are split into realized (₹215 on a pre-dispatch cancel or a delivery after an NDR

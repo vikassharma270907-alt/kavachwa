@@ -43,7 +43,9 @@ know when to stop**.
 * Keep at least 435 of the 1,000 Kipps credits. Credential tests, contact, tag and field
   writes cost nothing; template sends and calls cost credits.
 * Live sends and live contact writes go only to phones in `KIPPS_SEND_ALLOWLIST`; the default
-  `KIPPS_CRM_MODE=mock` records the exact payload instead.
+  `KIPPS_CRM_MODE=mock` records exact Contacts API payloads locally (it controls contact sync
+  only), while blank `KIPPS_API_KEY` or `KIPPS_WORKFLOW_*_URL` keeps outbound WhatsApp/workflow
+  and voice triggers in `mock_skipped`.
 * Keep Meta templates in the utility category: offers and discounts go in free session
   replies, never inside a template.
 * Secrets live in environment variables or the DPAPI file `.env.kipps.xml`; scan staged
@@ -77,7 +79,7 @@ know when to stop**.
 ### 1. Orient
 
 Run the backend tests, the frontend build, start both servers, and run the full demo.
-Done when: `pytest` is green (45+ tests), `npm run build` passes, and after
+Done when: `pytest` is green (132+ tests), `npm run build` passes, and after
 **Run full demo** the compliance strip reads 5 of 5 with no console errors.
 
 ### 2. Plan the work as parallel lanes
@@ -106,10 +108,14 @@ sync → AI agent tools → follow-up scheduler with voice fallback → NDR resc
 
 Continue mode: pick from the backlog below, highest value first.
 
-1. **Go live on one phone**: once Meta approves the display name, create the templates,
-   API functions and workflows from `kipps_config/`, set the `KIPPS_WORKFLOW_*_URL` values,
-   `KIPPS_CRM_MODE=live` and an allowlisted test phone; record one real end-to-end run
-   (with the user's approval).
+1. **Go live on one phone**: display name `Vikas sharma` is approved (23 Dec 2026); use
+   `.\tools\Invoke-KippsSetup.ps1 -Audit` to confirm when Meta approves the 10 `PENDING`
+   templates (and recategorize or revise `kavachwa_cod_verify_v1`, currently flagged `MARKETING`).
+   Then wire KavachWA's 7 API functions/prompt onto the WhatsApp agent, create the 6 workflow
+   campaigns (`0` exist yet), connect the voicebot webhook, set `KIPPS_API_KEY`, the
+   `KIPPS_WORKFLOW_*_URL` values (for live messaging/voice triggers), `KIPPS_CRM_MODE=live`
+   (separately, for live Contacts API writes), and an allowlisted test phone; record one real
+   end-to-end run (with the user's approval).
 2. **Deploy**: HTTPS backend (Render, Railway or Fly), `PUBLIC_BASE_URL` set, Kipps API
    functions pointed at it, health check monitored.
 3. **More Indic languages**: Tamil and Telugu template variants and reply-router markers

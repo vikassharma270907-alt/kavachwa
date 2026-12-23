@@ -168,13 +168,30 @@ Production values belong in hours; they are environment settings.
 * `order-created` webhooks support HMAC verification (`X-KavachWA-Signature` hex or
   `X-Shopify-Hmac-Sha256` base64); forged or missing signatures return 401 when
   `ORDER_CREATED_WEBHOOK_SECRET` is set or outside mock mode.
+* Voice post-call webhooks (`/api/v1/webhooks/kipps-voice-complete` and alias) enforce
+  `verify_tool_secret`, validate `recorded_url` to `http(s)` or single-slash relative paths,
+  and deduplicate replays by body SHA-256.
+* Holdout control orders (`in_holdout=True`) are blocked across webhooks, AI tools, voice
+  webhooks, and follow-ups (no messages, calls, discounts, or escalations); scripted demo
+  orders pass `force_no_holdout=True`. Holdout RTO rate uses resolved shipments
+  (`returned_rto + delivered`) and tracks pre-dispatch cancels separately.
+* Concurrency & timezone hardening: atomic SQL status claims guard cancel and delivered
+  transitions; Razorpay requires `status="paid"`, `INR` currency, and exact integer paise
+  `amount` (with body SHA-256 receipt fallback); `discount_override_inr` cannot bypass
+  `UPI_MIN_ORDER_INR` and is ignored in prod/live mode; OFD/NDR replays are deduplicated;
+  Sunday reattempt rollover uses IST (`UTC+05:30`); stuck `RUNNING` follow-ups recover on
+  lifespan startup; escalation SLAs read `MerchantSettings`.
 * When `KAVACH_ADMIN_TOKEN` is set, mutating requests to `/api/v1/dashboard/*` and
-  `/api/v1/simulator/*` require `X-Admin-Token` (constant-time check). The dashboard reads
-  the token at runtime from `sessionStorage` / an accessible prompt — never bundled.
-* Outside mock mode, startup fails fast if `RAZORPAY_WEBHOOK_SECRET` is empty or left at
-  its default, or if `KIPPS_TOOL_SHARED_SECRET` or `COURIER_WEBHOOK_SECRET` is empty.
+  `/api/v1/simulator/*` (plus `masked=false` evidence packs and `kipps-status?check=true`)
+  require `X-Admin-Token` (constant-time check). The dashboard reads the token at runtime
+  from `sessionStorage` / an accessible prompt (with modal focus trap) — never bundled.
+* Outside mock mode, `verify_tool_secret` fails closed if `KIPPS_TOOL_SHARED_SECRET` is unset,
+  and startup fails fast if `RAZORPAY_WEBHOOK_SECRET` is empty or left at its default, or if
+  `KIPPS_TOOL_SHARED_SECRET` or `COURIER_WEBHOOK_SECRET` is empty. `APP_ENV=production`
+  additionally requires `ORDER_CREATED_WEBHOOK_SECRET` and `KAVACH_ADMIN_TOKEN`.
 * Live sends and live CRM writes only reach phones on `KIPPS_SEND_ALLOWLIST`.
-* PII is masked in evidence packs and contact previews.
+* PII is masked in public dashboard/SSE/follow-up responses and evidence packs (including
+  inline phone scrubbing and full unit masking in addresses).
 
 ### Savings accounting
 
@@ -196,7 +213,14 @@ Production values belong in hours; they are environment settings.
 | Inbox | escalated contacts are tagged `needs-human` and assigned | `KIPPS_ESCALATION_ASSIGNEE_ID` |
 
 Workspace provisioning (`tools/Invoke-KippsSetup.ps1 -Apply`) created the 12 custom fields
-and 23 tags in the hackathon workspace on 23 Dec 2026 with zero credits used.
+and 23 tags in the hackathon workspace on 23 Dec 2026 with zero credits used. A live
+Contacts API upsert (`KIPPS_CRM_MODE=live`, masked `+91****5825`) was also verified on
+23 Dec 2026 (`HTTP 200`, `SYNCED`, all 12 fields and state tags written, zero credits).
+A read-only audit (`tools/Invoke-KippsSetup.ps1 -Audit`, 23 Dec 2026) confirmed **10**
+submitted templates (`PENDING`, `rejected_reason: NONE`: **9 `UTILITY`**, plus
+`kavachwa_cod_verify_v1` reclassified by Meta as **`MARKETING`**), **1** WhatsApp agent
+(`Callback Desk`, `template_count: 10`), **0** workflow campaigns, and **1** voicebot
+(`KavachWA Hinglish Support`).
 
 ## 6. Unit economics (model)
 
@@ -230,9 +254,29 @@ At 10,000 orders, 65% COD and 12 points: direct ≈ ₹1.53 lakh a month, CAC-ad
 
 ## 8. Status and limits
 
-* WhatsApp sends from the hackathon number fail with Meta error 131037 until the display
-  name is approved. The demo runs with `KIPPS_CRM_MODE=mock`, which records the exact
-  Contacts API payloads instead of sending them.
+* **Kipps Contacts API:** 12 custom fields and 23 tags exist in the live workspace, and a live
+  upsert (`KIPPS_CRM_MODE=live`, masked `+91****5825`) returned `HTTP 200` / `SYNCED` on
+  23 Dec 2026 (zero credits).
+* **Meta WhatsApp profile:** checked on 23 Dec 2026 — display name `Vikas sharma` **approved**,
+  account mode `LIVE`, quality `GREEN`, WABA review `APPROVED`, messaging limit `TIER_250`,
+  no `131037` warning. Earlier Callback Desk runs on 20 Dec 2026 hit `131037` before approval.
+* **Mock setting separation:** `KIPPS_CRM_MODE=mock` controls **Contacts API sync only**
+  (records the exact upsert payloads locally instead of calling Kipps). Outbound
+  **WhatsApp/workflow and Voice AI triggers** are controlled separately by `KIPPS_API_KEY`,
+  `KIPPS_WORKFLOW_*_URL`, and `KIPPS_SEND_ALLOWLIST` (blank in the demo, so `trigger_workflow`
+  returns `mock_skipped`).
+* **Templates, agent, workflows and voicebot (live audit, 23 Dec 2026):**
+  * 10 templates are submitted (`PENDING`, `rejected_reason: NONE`): **9 `UTILITY`**, while
+    `kavachwa_cod_verify_v1` (English) matches `whatsapp_templates.json` verbatim but was
+    reclassified by Meta as **`MARKETING`** (₹0.8631 vs ₹0.115 in India — request
+    recategorization or tweak wording before scaling).
+  * 1 WhatsApp agent (`Callback Desk`, `template_count: 10`), not yet configured with
+    KavachWA's 7 API functions/prompt.
+  * **0** Kipps workflow campaigns created yet.
+  * 1 voicebot (`KavachWA Hinglish Support`), only rehearsed on the legacy 21 Dec 2026 local
+    receiver (`KV-VOICE-02`), not yet verified against the hosted post-call webhook.
+  * Live outbound WhatsApp delivery, live AI agent tool calls, live workflow triggers, and
+    live KavachWA voice calls have not yet been verified end-to-end against the approved number.
 * Razorpay and Shiprocket run in mock mode by default; the webhook handlers are the
   production code paths.
 * Vision AI and voice-note transcription are Kipps features; the simulator supplies their
@@ -240,8 +284,12 @@ At 10,000 orders, 65% COD and 12 points: direct ≈ ₹1.53 lakh a month, CAC-ad
 
 ## 9. Next steps
 
-1. Approve the WhatsApp display name, set the six workflow URLs, switch `KIPPS_CRM_MODE=live`
-   with an allowlisted test phone, and record one live end-to-end run.
+1. Once Meta approves the 10 `PENDING` templates (and recategorize or revise
+   `kavachwa_cod_verify_v1` from `MARKETING` back to `UTILITY`), configure KavachWA's 7 API
+   functions/prompt on the WhatsApp agent, create the 6 workflow campaigns, wire the voicebot
+   webhook, set `KIPPS_API_KEY` + `KIPPS_WORKFLOW_*_URL` (plus `KIPPS_CRM_MODE=live` separately
+   for live Contacts API writes) with an allowlisted test phone, and record one live end-to-end
+   run.
 2. Deploy the backend behind HTTPS (Render, Railway or Fly) and point the Kipps API functions at it.
 3. Replace pincode-prefix risk with a model trained on the merchant's own RTO history.
 4. Courier scorecards feeding courier allocation; repeat-offender courier alerts.

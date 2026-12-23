@@ -26,7 +26,12 @@ What the demo shows:
 Code and setup: https://github.com/vikassharma270907-alt/kavachwa
 
 Narration is the author's own voice, cloned locally with Voicebox. Scenes are recorded from
-the running app; WhatsApp sends run in mock mode until Meta approves the display name.
+the running app (recorded before Meta approved the `Vikas sharma` display name on 23 Dec 2026;
+see the README for current status). In the demo, `KIPPS_CRM_MODE=mock` records Contacts API
+payloads locally, while outbound WhatsApp/workflow and Voice AI triggers are controlled
+separately by `KIPPS_API_KEY`, `KIPPS_WORKFLOW_*_URL`, and `KIPPS_SEND_ALLOWLIST`. On
+23 Dec 2026, all 10 submitted templates remained `PENDING` review (9 `UTILITY`, 1 `MARKETING`
+on `kavachwa_cod_verify_v1`), with 0 Kipps workflow campaigns created yet.
 
 Chapters
 0:00 KavachWA
