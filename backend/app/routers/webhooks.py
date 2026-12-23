@@ -2,16 +2,18 @@
 
 from __future__ import annotations
 
+import base64
+import hashlib
 import hmac
 import json
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ValidationError
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, select
 
-from app.config import settings
+from app.config import is_live_mode, is_placeholder, settings
 from app.database import get_session
 from app.models import Escalation, NdrEvent, Order, UpiLink, WebhookReceipt, utcnow
 from app.routers.helpers import (
@@ -520,9 +522,44 @@ async def process_voice_complete(body: dict[str, Any], session: Session) -> dict
             "escalation_updated": escalation_updated, "recorded_url": recorded_url}
 
 
+def verify_order_created_signature(raw_body: bytes, received_hex: str, received_b64: str) -> bool:
+    """Verify order-created HMAC-SHA256 (hex X-KavachWA-Signature or base64 X-Shopify-Hmac-Sha256)."""
+    secret = (settings.ORDER_CREATED_WEBHOOK_SECRET or "").strip()
+    if is_placeholder(secret):
+        return False
+    digest = hmac.new(secret.encode("utf-8"), raw_body, hashlib.sha256).digest()
+    if received_hex.strip():
+        return hmac.compare_digest(digest.hex(), received_hex.strip().lower())
+    if received_b64.strip():
+        expected_b64 = base64.b64encode(digest).decode("ascii")
+        return hmac.compare_digest(expected_b64, received_b64.strip())
+    return False
+
+
 @router.post("/order-created")
-async def webhook_order_created(payload: OrderCreatedPayload, session: Session = Depends(get_session)) -> dict[str, Any]:
+async def webhook_order_created(request: Request, session: Session = Depends(get_session)) -> dict[str, Any]:
     """Ingest a new COD order and score it before releasing the courier AWB."""
+    raw_body = await request.body()
+    secret_configured = not is_placeholder(settings.ORDER_CREATED_WEBHOOK_SECRET)
+    if secret_configured or is_live_mode(settings):
+        sig_hex = request.headers.get("X-KavachWA-Signature", "")
+        sig_b64 = request.headers.get("X-Shopify-Hmac-Sha256", "")
+        if not verify_order_created_signature(raw_body, sig_hex, sig_b64):
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Invalid order-created webhook signature",
+            )
+    try:
+        body = json.loads(raw_body.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Malformed JSON webhook payload") from exc
+    try:
+        payload = OrderCreatedPayload.model_validate(body)
+    except ValidationError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=exc.errors(),
+        ) from exc
     return await process_order_created(payload, session)
 
 
@@ -539,9 +576,9 @@ async def webhook_razorpay(request: Request, session: Session = Depends(get_sess
 
 
 def _courier_key_ok(request: Request, session: Session) -> bool:
-    expected_key = (settings.COURIER_WEBHOOK_API_KEY or "").strip()
+    expected_key = (settings.COURIER_WEBHOOK_SECRET or settings.COURIER_WEBHOOK_API_KEY or "").strip()
     provided_key = request.headers.get("x-api-key", "").strip()
-    if expected_key and not hmac.compare_digest(provided_key, expected_key):
+    if expected_key and not hmac.compare_digest(provided_key.encode(), expected_key.encode()):
         log_audit(session, channel="COURIER", step_name="COURIER_WEBHOOK_AUTH_WARN",
                   decision_detail="Missing or invalid x-api-key; ignored and acknowledged with HTTP 200.",
                   payload={"provided": bool(provided_key)})

@@ -343,8 +343,16 @@ def test_live_crm_mode_never_writes_to_a_phone_outside_the_allowlist(
     monkeypatch.setattr(settings, "KIPPS_CRM_MODE", "live")
     monkeypatch.setattr(settings, "KIPPS_API_KEY", "kipps_test_key_not_real")
     monkeypatch.setattr(settings, "KIPPS_SEND_ALLOWLIST", "+919999999999")
+    monkeypatch.setattr(settings, "ORDER_CREATED_WEBHOOK_SECRET", "test_order_secret")
     monkeypatch.setattr(kipps_client, "_request", forbidden)
-    _create(client)
+    raw = json.dumps(HIGH_RISK_ORDER).encode("utf-8")
+    sig = hmac.new(b"test_order_secret", raw, hashlib.sha256).hexdigest()
+    resp = client.post(
+        "/api/v1/webhooks/order-created",
+        content=raw,
+        headers={"Content-Type": "application/json", "X-KavachWA-Signature": sig},
+    )
+    assert resp.status_code == 200, resp.text
     with Session(database.engine) as session:
         events = session.exec(select(CrmSyncEvent)).all()
     assert events and all(e.status == "SKIPPED" for e in events)
