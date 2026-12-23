@@ -2,6 +2,103 @@ import type { DashboardState } from './types';
 
 export const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? '').replace(/\/$/, '');
 
+const ADMIN_TOKEN_STORAGE_KEY = 'kavachwa_admin_token';
+const MUTATING_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
+const ADMIN_GUARDED_PREFIXES = ['/api/v1/dashboard', '/api/v1/simulator'];
+
+let memoryAdminToken = '';
+
+/** Read the runtime admin token from memory / sessionStorage. Never bundled at build time. */
+export function getAdminToken(): string {
+  if (memoryAdminToken) return memoryAdminToken;
+  try {
+    const stored = window.sessionStorage.getItem(ADMIN_TOKEN_STORAGE_KEY);
+    if (stored) {
+      memoryAdminToken = stored;
+      return stored;
+    }
+  } catch {
+    // sessionStorage unavailable (e.g. restricted iframe/private mode)
+  }
+  return '';
+}
+
+/** Save the runtime admin token in memory and sessionStorage for this browser tab. */
+export function setAdminToken(token: string): void {
+  const trimmed = token.trim();
+  memoryAdminToken = trimmed;
+  try {
+    if (trimmed) {
+      window.sessionStorage.setItem(ADMIN_TOKEN_STORAGE_KEY, trimmed);
+    } else {
+      window.sessionStorage.removeItem(ADMIN_TOKEN_STORAGE_KEY);
+    }
+  } catch {
+    // keep in-memory fallback
+  }
+}
+
+/** Clear the runtime admin token from memory and sessionStorage. */
+export function clearAdminToken(): void {
+  memoryAdminToken = '';
+  try {
+    window.sessionStorage.removeItem(ADMIN_TOKEN_STORAGE_KEY);
+  } catch {
+    // ignore storage failures
+  }
+}
+
+export function hasAdminToken(): boolean {
+  return getAdminToken().length > 0;
+}
+
+export class AdminAuthError extends Error {
+  readonly status = 401;
+  readonly path: string;
+
+  constructor(message: string, path: string) {
+    super(message);
+    this.name = 'AdminAuthError';
+    this.path = path;
+  }
+}
+
+export function isAdminAuthError(err: unknown): err is AdminAuthError {
+  return err instanceof AdminAuthError;
+}
+
+function extractPathname(pathOrUrl: string): string {
+  try {
+    const base = typeof window !== 'undefined' ? window.location.origin : 'http://127.0.0.1';
+    return new URL(pathOrUrl, base).pathname;
+  } catch {
+    return pathOrUrl.split('?')[0] ?? pathOrUrl;
+  }
+}
+
+export function shouldAttachAdminToken(method: string, pathOrUrl: string): boolean {
+  if (!MUTATING_METHODS.has(method.toUpperCase())) return false;
+  const pathname = extractPathname(pathOrUrl);
+  return ADMIN_GUARDED_PREFIXES.some(
+    (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
+  );
+}
+
+export function buildAdminHeaders(
+  method: string,
+  pathOrUrl: string,
+  baseHeaders?: Record<string, string>,
+): Record<string, string> {
+  const headers: Record<string, string> = { ...(baseHeaders ?? {}) };
+  if (shouldAttachAdminToken(method, pathOrUrl)) {
+    const token = getAdminToken();
+    if (token) {
+      headers['X-Admin-Token'] = token;
+    }
+  }
+  return headers;
+}
+
 export function resolveApiUrl(path: string): string {
   if (!path) return '';
   if (/^https?:\/\//i.test(path) || path.startsWith('data:') || path.startsWith('blob:')) {
@@ -77,10 +174,15 @@ export async function fetchDashboardState(): Promise<DashboardState> {
 export async function postAction(
   path: string,
   body?: Record<string, unknown>,
+  method: 'POST' | 'PUT' | 'PATCH' | 'DELETE' = 'POST',
 ): Promise<Record<string, unknown>> {
-  const res = await fetch(resolveApiUrl(path), {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+  const url = resolveApiUrl(path);
+  const res = await fetch(url, {
+    method,
+    headers: buildAdminHeaders(method, path, {
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+    }),
     ...(body ? { body: JSON.stringify(body) } : {}),
   });
   if (!res.ok) {
@@ -90,6 +192,9 @@ export async function postAction(
       detail = data.detail || data.message || detail;
     } catch {
       // keep default status text
+    }
+    if (res.status === 401 && shouldAttachAdminToken(method, path)) {
+      throw new AdminAuthError(detail, path);
     }
     throw new Error(detail);
   }
