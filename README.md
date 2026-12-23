@@ -6,11 +6,11 @@ ship, and fights fake delivery failures after.**
 Kipps.AI hackathon, Season 2 ("Build for New Age India"), Track 02 support and escalation,
 with Track 03 growth synergy. Built by Vikas Sharma.
 
-* Demo video (4:14): YouTube link _added after upload_. Captions: `demo_pipeline/FINAL_DEMO_VIDEO.srt`
+* Demo video (4:14, English captions): https://youtu.be/z71LVRzBm6s
 * Blueprint with research, architecture and economics: [docs/BLUEPRINT.md](docs/BLUEPRINT.md)
 * Build prompt for another coding agent: [docs/MASTER_PROMPT.md](docs/MASTER_PROMPT.md)
 
-![Buyer journey: the buyer's WhatsApp, Kipps contact with tags and fields, stage changes and follow-ups](docs/screenshots/buyer-journey.png)
+[![Watch the KavachWA demo on YouTube](https://i.ytimg.com/vi/z71LVRzBm6s/hqdefault.jpg)](https://youtu.be/z71LVRzBm6s)
 
 ## The problem
 
@@ -81,6 +81,8 @@ Tabs: **Control tower** (KPIs, decision trail, handoff queue, single-step simula
 decisions for one order; it follows the running scene), **Analytics and ROI**.
 
 URL options: `?tab=journey`, `?pace=2` (slower scripted demo), `?present` (no toasts, for recordings).
+
+![Buyer journey: the buyer's WhatsApp, Kipps contact with tags and fields, stage changes and follow-ups](docs/screenshots/buyer-journey.png)
 
 ![Control tower: KPIs, live decision trail and human handoff queue](docs/screenshots/control-tower.png)
 

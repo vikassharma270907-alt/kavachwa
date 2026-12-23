@@ -1,5 +1,7 @@
 # YouTube upload kit
 
+Uploaded 23 Dec 2026: https://youtu.be/z71LVRzBm6s
+
 File: `demo_pipeline/FINAL_DEMO_VIDEO.mp4` (4:14, 1920×1080, H.264 + AAC).
 Captions: `demo_pipeline/FINAL_DEMO_VIDEO.srt` (upload under Subtitles → English).
 Visibility: Unlisted or Public, whichever the form accepts.

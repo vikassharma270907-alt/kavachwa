@@ -1,6 +1,6 @@
 # Continuation state
 
-Last updated: 23 Dec 2026, about 05:45 IST. Hackathon deadline: 23 Dec 2026, 11:59 PM IST.
+Last updated: 23 Dec 2026. Hackathon deadline: 23 Dec 2026, 11:59 PM IST.
 
 ## Done
 
@@ -18,13 +18,14 @@ Last updated: 23 Dec 2026, about 05:45 IST. Hackathon deadline: 23 Dec 2026, 11:
   PowerPoint render (`demo_pipeline/FINAL_DEMO_VIDEO.mp4`, about 4 minutes).
 * Docs: README, `docs/BLUEPRINT.md`, `docs/MASTER_PROMPT.md`.
 
+## Published
+
+* Public repository: https://github.com/vikassharma270907-alt/kavachwa (pushed 23 Dec 2026).
+* Demo video: https://youtu.be/z71LVRzBm6s (4:14, uploaded 23 Dec 2026).
+
 ## Waiting on the author
 
-* Watch the video once and approve it (by ear: the voice says "Vikas" and "KavachWA").
-* Upload the video to YouTube (text and chapters in `demo_pipeline/YOUTUBE_UPLOAD.md`), add the
-  link to the README, submit the form (https://forms.gle/evkAvZajzZC7c4UFA).
-
-The public repository is live: https://github.com/vikassharma270907-alt/kavachwa (pushed 23 Dec 2026).
+* Submit the form (https://forms.gle/evkAvZajzZC7c4UFA) with the repository and video links.
 * Live WhatsApp sends need Meta display-name approval (error 131037).
 
 ## How to resume
