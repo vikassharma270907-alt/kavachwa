@@ -14,11 +14,12 @@ from typing import Any
 
 from fastapi import APIRouter, Depends, Header, HTTPException, status
 from pydantic import BaseModel, Field, model_validator
+from sqlalchemy import text
 from sqlmodel import Session, select
 
-from app.config import settings
+from app.config import is_live_mode, is_placeholder, settings
 from app.database import get_session
-from app.models import NdrEvent, Order, UpiLink
+from app.models import NdrEvent, Order, UpiLink, utcnow
 from app.routers.helpers import (
     DIRECT_RTO_LOSS_INR,
     expected_rto_saving_inr,
@@ -31,7 +32,7 @@ from app.services.courier_client import release_awb, submit_ndr_action
 from app.services.escalation import open_escalation
 from app.services.experiment import get_merchant_settings
 from app.services.followups import opt_out_phone
-from app.services.guardrails import validate_fake_ndr_evidence
+from app.services.guardrails import sanitize_recording_url, validate_fake_ndr_evidence
 from app.services.intent_router import route_reply
 from app.services.kipps_crm import record_contact_sync
 from app.services.lifecycle import set_status
@@ -46,9 +47,11 @@ def verify_tool_secret(
     x_kavachwa_secret: str | None = Header(default=None, alias="X-KavachWA-Secret"),
     x_tool_secret: str | None = Header(default=None, alias="X-Tool-Secret"),
 ) -> None:
-    """Require the shared secret when configured (either header name is accepted)."""
+    """Require the shared secret when configured or outside mock mode."""
     expected = (settings.KIPPS_TOOL_SHARED_SECRET or "").strip()
-    if not expected or expected.upper().startswith("PASTE_"):
+    if is_placeholder(expected):
+        if is_live_mode(settings):
+            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Tool secret required in live mode")
         return
     provided = (x_kavachwa_secret or x_tool_secret or "").strip()
     if not hmac.compare_digest(provided.encode(), expected.encode()):
@@ -154,12 +157,23 @@ def _needs_landmark(order: Order) -> bool:
     return not (re.search(r"\d", address) and has_landmark(address))
 
 
+def _holdout_block(session: Session, order: Order, tool: str) -> dict[str, Any]:
+    """Never send messages, calls, follow-ups, escalations, or discounts to holdout orders."""
+    log_audit(session, order_id=order.id, phone=order.phone, channel="SYSTEM",
+              step_name="HOLDOUT_NO_INTERVENTION",
+              decision_detail=f"Holdout control group: tool '{tool}' blocked; buyer not contacted.",
+              payload={"order_id": order.id, "tool": tool, "in_holdout": True})
+    return {"ok": False, "order_id": order.id, "reason": "HOLDOUT_NO_INTERVENTION"}
+
+
 @router.post("/confirm-order")
 async def tool_confirm_order(payload: OrderRefPayload, session: Session = Depends(get_session)) -> dict[str, Any]:
     """Buyer confirmed the COD order: release the AWB and offer UPI if eligible."""
     order = resolve_order(session, order_id=payload.order_id, phone=payload.phone)
     if order is None:
         return _not_found()
+    if order.in_holdout:
+        return _holdout_block(session, order, "confirm-order")
     if order.status not in PRE_DISPATCH:
         return {"ok": False, "order_id": order.id, "reason": f"ORDER_ALREADY_{order.status}"}
 
@@ -199,6 +213,8 @@ async def tool_cancel_order(payload: OrderRefPayload, session: Session = Depends
     order = resolve_order(session, order_id=payload.order_id, phone=payload.phone)
     if order is None:
         return _not_found()
+    if order.in_holdout:
+        return _holdout_block(session, order, "cancel-order")
     if order.status in POST_DISPATCH:
         esc = open_escalation(session, order, category="MANUAL_REVIEW",
                               summary="Buyer asked to cancel after dispatch; this needs an RTO decision.",
@@ -207,7 +223,16 @@ async def tool_cancel_order(payload: OrderRefPayload, session: Session = Depends
         return {"ok": False, "order_id": order.id, "requires_escalation": True,
                 "reason": "CANCEL_AFTER_DISPATCH", "ticket_id": f"ESC-{esc.id}"}
 
-    already = order.status == "CANCELLED_PRE_DISPATCH"
+    claimed = session.connection().execute(
+        text(
+            "UPDATE orders SET status = 'CANCELLED_PRE_DISPATCH', updated_at = :now "
+            "WHERE id = :id AND status != 'CANCELLED_PRE_DISPATCH'"
+        ),
+        {"id": order.id, "now": utcnow().isoformat()},
+    ).rowcount
+    session.commit()
+    session.refresh(order)
+    already = claimed != 1
     saving = 0 if already else DIRECT_RTO_LOSS_INR
     reason = payload.cancel_reason or payload.reason or "buyer cancelled"
     log_audit(session, order_id=order.id, phone=order.phone, channel="WHATSAPP_AI",
@@ -229,6 +254,8 @@ async def tool_enrich_address(payload: EnrichAddressPayload, session: Session = 
     order = resolve_order(session, order_id=payload.order_id, phone=payload.phone)
     if order is None:
         return _not_found()
+    if order.in_holdout:
+        return _holdout_block(session, order, "enrich-address")
 
     new_pin = (payload.new_pincode or "").strip()
     if new_pin and new_pin != order.pincode.strip() and order.status in POST_DISPATCH:
@@ -274,13 +301,16 @@ async def tool_create_upi_link(payload: CreateUpiLinkPayload, session: Session =
     order = resolve_order(session, order_id=payload.order_id, phone=payload.phone)
     if order is None:
         return _not_found()
+    if order.in_holdout:
+        return _holdout_block(session, order, "create-upi-link")
     if order.payment_mode != "COD" or order.status not in PRE_DISPATCH:
         return {"ok": False, "order_id": order.id, "reason": f"NOT_ELIGIBLE_{order.status}"}
-    if order.cod_amount_inr < settings.UPI_MIN_ORDER_INR and payload.discount_override_inr is None:
+    if order.cod_amount_inr < settings.UPI_MIN_ORDER_INR:
         return {"ok": False, "order_id": order.id, "reason": "BELOW_MIN_ORDER_VALUE",
                 "min_order_inr": settings.UPI_MIN_ORDER_INR}
 
-    discount_override = payload.discount_override_inr
+    is_prod_or_live = is_live_mode() or settings.APP_ENV.lower() in {"prod", "production"}
+    discount_override = None if is_prod_or_live else payload.discount_override_inr
     if discount_override is None:
         discount_override = min(
             max(0, get_merchant_settings(session, "default").upi_discount_inr),
@@ -322,6 +352,8 @@ async def tool_submit_ndr_action(payload: SubmitNdrActionPayload, session: Sessi
     order = resolve_order(session, order_id=payload.order_id, awb_code=payload.awb_code, phone=payload.phone)
     if order is None:
         return _not_found()
+    if order.in_holdout:
+        return _holdout_block(session, order, "submit-ndr-action")
     latest_ndr = session.exec(
         select(NdrEvent).where(NdrEvent.order_id == order.id).order_by(NdrEvent.created_at.desc())
     ).first()
@@ -408,8 +440,11 @@ async def tool_escalate_to_ops(payload: EscalateToOpsPayload, session: Session =
     order = resolve_order(session, order_id=payload.order_id, phone=payload.phone)
     if order is None:
         return _not_found()
+    if order.in_holdout:
+        return _holdout_block(session, order, "escalate-to-ops")
     esc = open_escalation(session, order, category=payload.trigger_category, summary=payload.summary_dossier,
-                          voice_recording_url=payload.voice_recording_url, trigger="AI_AGENT_ESCALATED")
+                          voice_recording_url=sanitize_recording_url(payload.voice_recording_url),
+                          trigger="AI_AGENT_ESCALATED")
     publish_state_refresh(session)
     return {"ok": True, "ticket_id": f"ESC-{esc.id}", "order_id": order.id, "status": order.status,
             "priority": esc.priority, "sla_due_at": esc.sla_due_at.isoformat() if esc.sla_due_at else "",
@@ -424,6 +459,20 @@ async def tool_route_reply(payload: RouteReplyPayload, session: Session = Depend
     result: dict[str, Any] = {"ok": True, **routed, "order_id": order.id if order else "", "ticket_id": "", "reply_text": ""}
     if order is None:
         return result
+    if order.in_holdout:
+        if routed["intent"] == "STOP":
+            opt_out_phone(session, order.phone)
+        log_audit(session, order_id=order.id, phone=order.phone, channel="SYSTEM",
+                  step_name="HOLDOUT_NO_INTERVENTION",
+                  decision_detail="Holdout control group: inbound reply recorded, buyer not contacted.",
+                  payload={"order_id": order.id, "intent": routed["intent"], "in_holdout": True})
+        return {
+            **result,
+            "next_action": "holdout_no_intervention",
+            "requires_escalation": False,
+            "escalation_category": "",
+            "holdout": True,
+        }
 
     if payload.record_message and payload.message.strip():
         add_message(session, order, direction="INBOUND", sender="BUYER", kind="text", body=payload.message.strip(),

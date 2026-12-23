@@ -232,8 +232,22 @@ def test_holdout_dashboard_not_enough_data_then_measured_lift(db_and_client):
     ok = r_ok.json()
     assert ok["has_enough_data"] is True
     assert ok["status"] == "measured"
-    assert ok["control"] == {"total": 10, "returned_rto": 4, "delivered": 6, "rto_rate": 0.4}
-    assert ok["treatment"] == {"total": 10, "returned_rto": 1, "delivered": 9, "rto_rate": 0.1}
+    assert ok["control"] == {
+        "total": 10,
+        "resolved": 10,
+        "returned_rto": 4,
+        "delivered": 6,
+        "cancelled_pre_dispatch": 0,
+        "rto_rate": 0.4,
+    }
+    assert ok["treatment"] == {
+        "total": 10,
+        "resolved": 10,
+        "returned_rto": 1,
+        "delivered": 9,
+        "cancelled_pre_dispatch": 0,
+        "rto_rate": 0.1,
+    }
     assert ok["lift_pp"] == pytest.approx(30.0)
 
 

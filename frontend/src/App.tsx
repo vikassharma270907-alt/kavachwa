@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { KeyboardEvent as ReactKeyboardEvent } from 'react';
-import { BarChart3, CheckCircle2, KeyRound, LayoutDashboard, MessageCircle, Shield, XCircle } from 'lucide-react';
+import { BarChart3, CheckCircle2, KeyRound, LayoutDashboard, Loader2, MessageCircle, RefreshCw, Shield, WifiOff, XCircle } from 'lucide-react';
 import {
   EMPTY_STATE,
   clearAdminToken,
@@ -82,6 +82,12 @@ export default function App() {
   const [sceneProgress, setSceneProgress] = useState<SceneProgress | null>(null);
   const [toast, setToast] = useState<ToastMessage | null>(null);
   const [lastError, setLastError] = useState<string | null>(null);
+  const [initialLoading, setInitialLoading] = useState(true);
+  const [slowStart, setSlowStart] = useState(false);
+  const [isOnline, setIsOnline] = useState<boolean>(() =>
+    typeof navigator !== 'undefined' ? navigator.onLine : true,
+  );
+  const [connectionEpoch, setConnectionEpoch] = useState(0);
   const [tokenModalOpen, setTokenModalOpen] = useState(false);
   const [tokenSaved, setTokenSaved] = useState<boolean>(() => hasAdminToken());
   const [tokenError, setTokenError] = useState<string | null>(null);
@@ -91,6 +97,9 @@ export default function App() {
   const demoTimerRef = useRef<number | null>(null);
   const refreshTimerRef = useRef<number | null>(null);
   const pendingRetryRef = useRef<(() => Promise<void>) | null>(null);
+  const hadErrorRef = useRef(false);
+  const hasOpenedStreamRef = useRef(false);
+  const reconnectNowRef = useRef<(() => void) | null>(null);
   // While the scripted demo runs, the Buyer journey follows the order each scene is about,
   // until the operator picks an order by hand.
   const followLiveRef = useRef(true);
@@ -106,10 +115,20 @@ export default function App() {
 
   const refreshState = useCallback(async () => {
     try {
-      setState(await fetchDashboardState());
+      const next = await fetchDashboardState();
+      setState(next);
       setLastError(null);
+      setInitialLoading(false);
+      setSlowStart(false);
+      if (hadErrorRef.current) {
+        hadErrorRef.current = false;
+        setConnectionEpoch((n) => n + 1);
+      }
     } catch (err) {
+      hadErrorRef.current = true;
       setLastError(err instanceof Error ? err.message : 'Unable to reach the backend');
+      setInitialLoading(false);
+      setSlowStart(false);
     }
   }, []);
 
@@ -151,12 +170,23 @@ export default function App() {
     [showToast],
   );
 
-  // Initial fetch plus the SSE stream, with automatic reconnect.
+  // Flag slow initial fetches (e.g. free-tier cold start waking from sleep).
+  useEffect(() => {
+    if (!initialLoading) {
+      setSlowStart(false);
+      return;
+    }
+    const timer = window.setTimeout(() => setSlowStart(true), 3000);
+    return () => window.clearTimeout(timer);
+  }, [initialLoading]);
+
+  // Initial fetch plus the SSE stream, with backoff reconnect and online recovery.
   useEffect(() => {
     void refreshState();
 
     let source: EventSource | null = null;
     let reconnectTimer: number | null = null;
+    let backoffMs = 2500;
     let cancelled = false;
 
     const handlePayload = (raw: string) => {
@@ -176,6 +206,13 @@ export default function App() {
           refreshTimerRef.current = null;
         }
         setState(snapshot);
+        setLastError(null);
+        setInitialLoading(false);
+        setSlowStart(false);
+        if (hadErrorRef.current) {
+          hadErrorRef.current = false;
+          setConnectionEpoch((n) => n + 1);
+        }
       } else if (event.log) {
         const incoming = event.log;
         setState((prev) =>
@@ -204,12 +241,21 @@ export default function App() {
 
     const connect = () => {
       if (cancelled) return;
+      if (reconnectTimer) {
+        window.clearTimeout(reconnectTimer);
+        reconnectTimer = null;
+      }
       source?.close();
       source = new EventSource(getStreamUrl());
       source.onopen = () => {
         if (cancelled) return;
+        const isReconnect = hasOpenedStreamRef.current || hadErrorRef.current;
+        hasOpenedStreamRef.current = true;
+        backoffMs = 2500;
         setSseConnected(true);
-        setLastError(null);
+        if (isReconnect) {
+          void refreshState();
+        }
       };
       // The backend names every event "update"; unnamed messages are handled too.
       source.addEventListener('update', (e) => handlePayload((e as MessageEvent<string>).data));
@@ -219,14 +265,37 @@ export default function App() {
         setSseConnected(false);
         source?.close();
         source = null;
-        reconnectTimer = window.setTimeout(connect, 2500);
+        const delay = backoffMs;
+        backoffMs = Math.min(backoffMs * 2, 10_000);
+        reconnectTimer = window.setTimeout(connect, delay);
       };
     };
 
+    const reconnectNow = () => {
+      backoffMs = 2500;
+      void refreshState();
+      connect();
+    };
+    reconnectNowRef.current = reconnectNow;
+
+    const handleOnline = () => {
+      setIsOnline(true);
+      reconnectNow();
+    };
+    const handleOffline = () => {
+      setIsOnline(false);
+      setSseConnected(false);
+    };
+
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
     connect();
 
     return () => {
       cancelled = true;
+      reconnectNowRef.current = null;
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
       source?.close();
       if (reconnectTimer) window.clearTimeout(reconnectTimer);
       if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
@@ -377,11 +446,11 @@ export default function App() {
 
   return (
     <div
-      className="h-screen w-screen overflow-hidden bg-[#0B1120] text-[#F8FAFC] flex flex-col"
+      className="min-h-screen lg:h-screen w-full overflow-x-hidden lg:overflow-hidden bg-[#0B1120] text-[#F8FAFC] flex flex-col"
       data-demo-running={demoRunning ? 'true' : 'false'}
     >
-      <header className="shrink-0 h-14 px-4 border-b border-borderSubtle bg-[#0D1424] flex items-center justify-between gap-4">
-        <div className="flex items-center gap-3 min-w-0">
+      <header className="shrink-0 px-3 py-2 lg:h-14 lg:py-0 lg:px-4 border-b border-borderSubtle bg-[#0D1424] flex flex-wrap lg:flex-nowrap items-center justify-between gap-2 lg:gap-4">
+        <div className="flex items-center gap-2.5 lg:gap-3 min-w-0 flex-1 lg:flex-none">
           <div className="h-8 w-8 rounded-lg border border-[#10B981]/35 bg-[#10B981]/12 flex items-center justify-center text-[#10B981] shrink-0">
             <Shield className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
           </div>
@@ -397,7 +466,7 @@ export default function App() {
           role="tablist"
           aria-label="Views"
           onKeyDown={handleTabKeyDown}
-          className="flex items-center gap-1 rounded-lg border border-borderSubtle bg-[#111827] p-1 shrink-0"
+          className="order-3 w-full lg:order-none lg:w-auto flex items-center gap-1 rounded-lg border border-borderSubtle bg-[#111827] p-1 shrink-0 overflow-x-auto ops-scroll"
         >
           {TABS.map(({ key, label, icon: Icon }) => {
             const selected = activeTab === key;
@@ -411,20 +480,20 @@ export default function App() {
                 aria-controls={`panel-${key}`}
                 tabIndex={selected ? 0 : -1}
                 onClick={() => setActiveTab(key)}
-                className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#38BDF8] ${
+                className={`flex-1 lg:flex-none justify-center whitespace-nowrap inline-flex items-center gap-1 sm:gap-1.5 rounded-md px-2 sm:px-3 py-1.5 text-[11px] sm:text-xs font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#38BDF8] ${
                   selected
                     ? 'bg-[#162033] text-[#F8FAFC] border border-[#38BDF8]/30'
                     : 'text-[#94A3B8] hover:text-[#F8FAFC] border border-transparent'
                 }`}
               >
-                <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+                <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                 <span>{label}</span>
               </button>
             );
           })}
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-1.5 lg:gap-2 shrink-0">
           {demoRunning && !PRESENT_MODE && (
             <div
               role="status"
@@ -482,20 +551,71 @@ export default function App() {
         </div>
       </header>
 
-      <main className="flex-1 min-h-0 p-3 flex flex-col gap-3 overflow-hidden">
+      <main className="flex-1 lg:min-h-0 p-3 flex flex-col gap-3 lg:overflow-hidden">
+        {!isOnline ? (
+          <div
+            role="alert"
+            className="shrink-0 rounded-lg border border-[#F59E0B]/40 bg-[#231A0A] px-3 py-2 flex items-center justify-between gap-3 text-xs text-[#FCD34D]"
+          >
+            <div className="flex items-center gap-2 min-w-0">
+              <WifiOff className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span className="truncate sm:whitespace-normal">Offline — waiting for network connection.</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => reconnectNowRef.current?.()}
+              className="shrink-0 inline-flex items-center gap-1 rounded-md border border-[#F59E0B]/40 bg-[#F59E0B]/15 hover:bg-[#F59E0B]/25 px-2.5 py-1 text-[11px] font-medium text-[#FCD34D] transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#38BDF8]"
+            >
+              <RefreshCw className="h-3 w-3" aria-hidden="true" />
+              Retry
+            </button>
+          </div>
+        ) : !initialLoading && lastError ? (
+          <div
+            role="alert"
+            className="shrink-0 rounded-lg border border-[#F43F5E]/40 bg-[#1F1218] px-3 py-2 flex items-center justify-between gap-3 text-xs text-[#FDA4AF]"
+          >
+            <div className="flex items-center gap-2 min-w-0">
+              <XCircle className="h-3.5 w-3.5 text-[#F43F5E] shrink-0" aria-hidden="true" />
+              <span className="break-words">Unable to reach backend ({lastError}). Retrying live stream automatically.</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => reconnectNowRef.current?.()}
+              className="shrink-0 inline-flex items-center gap-1 rounded-md border border-[#F43F5E]/40 bg-[#F43F5E]/15 hover:bg-[#F43F5E]/25 px-2.5 py-1 text-[11px] font-medium text-[#FDA4AF] transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#38BDF8]"
+            >
+              <RefreshCw className="h-3 w-3" aria-hidden="true" />
+              Retry
+            </button>
+          </div>
+        ) : initialLoading ? (
+          <div
+            role="status"
+            aria-live="polite"
+            className="shrink-0 rounded-lg border border-[#38BDF8]/30 bg-[#0D1A2B] px-3 py-2 flex items-center gap-2 text-xs text-[#7DD3FC]"
+          >
+            <Loader2 className="h-3.5 w-3.5 animate-spin shrink-0" aria-hidden="true" />
+            <span>
+              {slowStart
+                ? 'Waking backend server… Render free tier can take 30–60 s on first load.'
+                : 'Loading dashboard state…'}
+            </span>
+          </div>
+        ) : null}
+
         {activeTab === 'control-tower' && (
           <div
             id="panel-control-tower"
             role="tabpanel"
             aria-labelledby="tab-control-tower"
-            className="flex-1 min-h-0 flex flex-col gap-3"
+            className="lg:flex-1 lg:min-h-0 flex flex-col gap-3"
           >
             <PanelErrorBoundary name="KPI strip">
               <KpiStrip kpis={state.kpis} crmMode={crmMode} />
               <ComplianceStrip compliance={state.compliance} />
             </PanelErrorBoundary>
-            <div className="flex-1 min-h-0 grid grid-cols-12 gap-3 overflow-hidden">
-              <div className="col-span-12 lg:col-span-3 min-h-0 h-full overflow-hidden">
+            <div className="lg:flex-1 lg:min-h-0 grid grid-cols-12 gap-3 lg:overflow-hidden">
+              <div className="col-span-12 lg:col-span-3 lg:min-h-0 lg:h-full lg:overflow-hidden">
                 <PanelErrorBoundary name="Demo simulator">
                   <DemoSimulator
                     orders={state.orders}
@@ -506,12 +626,12 @@ export default function App() {
                   />
                 </PanelErrorBoundary>
               </div>
-              <div className="col-span-12 lg:col-span-5 min-h-0 h-full overflow-hidden">
+              <div className="col-span-12 lg:col-span-5 h-[460px] lg:min-h-0 lg:h-full lg:overflow-hidden">
                 <PanelErrorBoundary name="Decision trail">
                   <DecisionTrail logs={state.audit_logs} />
                 </PanelErrorBoundary>
               </div>
-              <div className="col-span-12 lg:col-span-4 min-h-0 h-full overflow-hidden">
+              <div className="col-span-12 lg:col-span-4 h-[420px] lg:min-h-0 lg:h-full lg:overflow-hidden">
                 <PanelErrorBoundary name="Human handoff queue">
                   <EscalationDossier
                     escalations={state.escalations}
@@ -533,10 +653,10 @@ export default function App() {
             id="panel-journey"
             role="tabpanel"
             aria-labelledby="tab-journey"
-            className="flex-1 min-h-0 flex flex-col gap-3"
+            className="lg:flex-1 lg:min-h-0 flex flex-col gap-3"
           >
             <ComplianceStrip compliance={state.compliance} />
-            <div className="flex-1 min-h-0">
+            <div className="lg:flex-1 lg:min-h-0">
               <PanelErrorBoundary name="Buyer journey">
                 <BuyerJourney state={state} selectedOrderId={selectedOrderId} onSelectOrder={selectOrder} />
               </PanelErrorBoundary>
@@ -545,12 +665,13 @@ export default function App() {
         )}
 
         {activeTab === 'analytics' && (
-          <div id="panel-analytics" role="tabpanel" aria-labelledby="tab-analytics" className="flex-1 min-h-0 overflow-hidden">
+          <div id="panel-analytics" role="tabpanel" aria-labelledby="tab-analytics" className="lg:flex-1 lg:min-h-0 lg:overflow-hidden">
             <PanelErrorBoundary name="Analytics">
               <AnalyticsRoiTab
                 heatmap={state.pincode_heatmap}
                 courierScorecard={state.courier_scorecard}
                 kpis={state.kpis}
+                connectionEpoch={connectionEpoch}
                 onAdminAuthError={promptForAdminToken}
                 onNotify={showToast}
               />

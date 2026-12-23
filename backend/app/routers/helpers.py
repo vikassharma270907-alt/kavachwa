@@ -21,6 +21,7 @@ from app.models import (
     utcnow,
 )
 from app.services.broadcaster import broadcaster
+from app.services.guardrails import mask_phone_dpdp, scrub_phones_dpdp
 from app.services.risk_engine import (
     HIGH_RTO_PINCODE_PREFIXES,
     get_region_for_prefix,
@@ -118,6 +119,25 @@ def touch_order(order: Order) -> None:
     order.updated_at = utcnow()
 
 
+def _mask_dict(data: dict[str, Any]) -> dict[str, Any]:
+    """Redact raw phones from public dashboard/SSE payloads."""
+    if data.get("phone"):
+        data["phone"] = mask_phone_dpdp(str(data["phone"]))
+    for text_key in (
+        "summary_dossier",
+        "decision_detail",
+        "handoff_brief_json",
+        "custom_fields_json",
+        "payload_json",
+        "body",
+        "meta_json",
+        "proof_summary",
+    ):
+        if isinstance(data.get(text_key), str) and data[text_key]:
+            data[text_key] = scrub_phones_dpdp(data[text_key])
+    return data
+
+
 def _expected_savings(audit_logs: list[AgentAuditLog]) -> int:
     total = 0
     for log in audit_logs:
@@ -199,15 +219,15 @@ def build_dashboard_state(session: Session) -> dict[str, Any]:
             "opted_out": sum(1 for o in orders if o.opted_out),
             "verification_holds_total": len(cod_orders),
         },
-        "orders": [o.model_dump(mode="json") for o in orders],
+        "orders": [_mask_dict(o.model_dump(mode="json")) for o in orders],
         "upi_links": [u.model_dump(mode="json") for u in upi_links],
-        "ndr_events": [n.model_dump(mode="json") for n in ndr_events],
-        "escalations": [e.model_dump(mode="json") for e in escalations],
-        "audit_logs": [a.model_dump(mode="json") for a in audit_logs],
+        "ndr_events": [_mask_dict(n.model_dump(mode="json")) for n in ndr_events],
+        "escalations": [_mask_dict(e.model_dump(mode="json")) for e in escalations],
+        "audit_logs": [_mask_dict(a.model_dump(mode="json")) for a in audit_logs],
         "stage_transitions": [t.model_dump(mode="json") for t in transitions],
-        "followups": [f.model_dump(mode="json") for f in followups],
-        "conversation": [m.model_dump(mode="json") for m in reversed(conversation)],
-        "crm_events": [c.model_dump(mode="json") for c in crm_events],
+        "followups": [_mask_dict(f.model_dump(mode="json")) for f in followups],
+        "conversation": [_mask_dict(m.model_dump(mode="json")) for m in reversed(conversation)],
+        "crm_events": [_mask_dict(c.model_dump(mode="json")) for c in crm_events],
         "pincode_heatmap": pincode_heatmap,
         "courier_scorecard": [
             {"courier": name, **stats} for name, stats in sorted(courier_scorecard.items())

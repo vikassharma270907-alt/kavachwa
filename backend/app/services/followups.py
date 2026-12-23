@@ -92,7 +92,7 @@ def cancel(session: Session, order_id: str, kinds: set[str] | None, reason: str)
 
 def schedule_verification_followups(session: Session, order: Order) -> list[FollowUp]:
     """Reminder, voice fallback (HIGH risk only) and hold expiry for an unanswered COD hold."""
-    if order.opted_out or pending(session, order.id, PRE_DISPATCH_KINDS):
+    if order.opted_out or order.in_holdout or pending(session, order.id, PRE_DISPATCH_KINDS):
         return []
     created = [
         schedule(session, order, "COD_REMINDER", settings.FOLLOWUP_REMINDER_SECONDS,
@@ -113,7 +113,7 @@ def schedule_verification_followups(session: Session, order: Order) -> list[Foll
 def schedule_ndr_followups(session: Session, order: Order, attempt_count: int) -> list[FollowUp]:
     """Re-ping a silent buyer after an NDR, then call on attempt 2+ (two delivery tries left at most)."""
     cancel(session, order.id, NDR_KINDS, "Superseded by newer NDR event")
-    if order.opted_out:
+    if order.opted_out or order.in_holdout:
         return []
     created = [
         schedule(session, order, "NDR_NUDGE", settings.FOLLOWUP_NDR_NUDGE_SECONDS,
@@ -138,12 +138,13 @@ def on_status_changed(session: Session, order: Order) -> None:
     if order.status != "NDR_ACTIVE":
         changed = cancel(session, order.id, NDR_KINDS,
                          f"NDR resolved: order moved to {order.status}") > 0 or changed
-    if order.status == "DELIVERED" and not pending(session, order.id, {"FEEDBACK_REQUEST"}):
+    if order.status == "DELIVERED" and not order.in_holdout and not pending(session, order.id, {"FEEDBACK_REQUEST"}):
         schedule(session, order, "FEEDBACK_REQUEST", settings.FOLLOWUP_FEEDBACK_SECONDS,
                  reason="Delivered: rating ask and prepaid next-order offer")
         changed = True
-    if order.opted_out:
-        changed = cancel(session, order.id, BUYER_FACING_KINDS, "Buyer opted out (STOP)") > 0 or changed
+    if order.opted_out or order.in_holdout:
+        changed = cancel(session, order.id, BUYER_FACING_KINDS,
+                         "Buyer opted out (STOP)" if order.opted_out else "Holdout control order") > 0 or changed
     if changed:
         session.commit()
 
@@ -178,6 +179,8 @@ async def _execute(session: Session, followup: FollowUp, order: Order | None) ->
     kind = followup.kind
     if order.opted_out and kind != "ESCALATION_SLA":
         return "SKIPPED", "Buyer opted out"
+    if order.in_holdout and kind in BUYER_FACING_KINDS:
+        return "SKIPPED", "Holdout control order"
 
     base_payload: dict[str, Any] = {
         "phone": order.phone,
@@ -321,6 +324,18 @@ def advance_schedule(session: Session, seconds: int) -> int:
         session.add(followup)
     session.commit()
     return len(rows)
+
+
+def recover_stuck_followups() -> int:
+    """Requeue follow-ups left in RUNNING after a crash/restart of this process."""
+    from app import database
+
+    with Session(database.engine) as session:
+        count = session.connection().execute(
+            text("UPDATE followups SET status = 'SCHEDULED' WHERE status = 'RUNNING'")
+        ).rowcount
+        session.commit()
+    return int(count or 0)
 
 
 async def scheduler_loop(stop: asyncio.Event) -> None:

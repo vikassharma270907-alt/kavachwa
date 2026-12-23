@@ -8,12 +8,17 @@ import httpx
 from app.config import settings
 from app.models import Order
 
+IST = timezone(timedelta(hours=5, minutes=30))
 _SHIPROCKET_TOKEN_CACHE: dict[str, Any] = {"token": None, "fetched_at": None}
 
 
+def _utcnow() -> datetime:
+    return datetime.now(timezone.utc)
+
+
 def normalize_reattempt_date(reattempt_date: str | None = None) -> str:
-    """Return a future YYYY-MM-DD date string, shifting Sundays (weekday==6) to Monday."""
-    today = date.today()
+    """Return a future YYYY-MM-DD date string in IST, shifting Sundays (weekday==6) to Monday."""
+    today = _utcnow().astimezone(IST).date()
     tomorrow = today + timedelta(days=1)
 
     parsed: date | None = None

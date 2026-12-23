@@ -20,7 +20,10 @@ def verify_razorpay_webhook_signature(raw_body: bytes, received_signature: str) 
         raw_body,
         hashlib.sha256,
     ).hexdigest()
-    return hmac.compare_digest(expected, received_signature.strip())
+    return hmac.compare_digest(
+        expected.encode("utf-8"),
+        received_signature.strip().lower().encode("utf-8"),
+    )
 
 
 def compute_upi_discount(

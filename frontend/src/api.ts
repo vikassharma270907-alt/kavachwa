@@ -294,9 +294,10 @@ export async function downloadEvidencePack(orderId: string): Promise<string> {
     type: 'application/json',
   });
   const url = URL.createObjectURL(blob);
+  const safeOrderId = orderId.replace(/[^a-zA-Z0-9._-]/g, '_') || 'order';
   const a = document.createElement('a');
   a.href = url;
-  a.download = `kavachwa-evidence-${orderId}.json`;
+  a.download = `kavachwa-evidence-${safeOrderId}.json`;
   document.body.appendChild(a);
   a.click();
   a.remove();

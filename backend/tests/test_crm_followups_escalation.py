@@ -241,8 +241,8 @@ def test_razorpay_redelivery_is_applied_once(client: TestClient) -> None:
     _create(client)
     link = client.post("/api/v1/tools/create-upi-link", json={"order_id": "KW-T-1"}).json()
     raw = json.dumps({"event": "payment_link.paid", "payload": {
-        "payment_link": {"entity": {"id": link["upi_link_id"], "notes": {"order_id": "KW-T-1"}}},
-        "payment": {"entity": {"id": "pay_1"}}}}).encode()
+        "payment_link": {"entity": {"id": link["upi_link_id"], "status": "paid", "notes": {"order_id": "KW-T-1"}}},
+        "payment": {"entity": {"id": "pay_1", "amount": link["payable_amount_inr"] * 100, "currency": "INR"}}}}).encode()
     headers = {"Content-Type": "application/json", "X-Razorpay-Signature": _sign(raw), "x-razorpay-event-id": "evt_1"}
     assert client.post("/api/v1/webhooks/razorpay", content=raw, headers=headers).json()["ok"] is True
     again = client.post("/api/v1/webhooks/razorpay", content=raw, headers=headers).json()

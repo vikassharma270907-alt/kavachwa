@@ -82,8 +82,8 @@ export function DemoSimulator({ orders, activeAction, demoRunning, onTrigger, on
   const isBusy = Boolean(activeAction) || demoRunning;
 
   return (
-    <aside className="flex flex-col gap-3 min-h-0 h-full">
-      <div className="rounded-xl border border-borderSubtle bg-[#111827] p-3 flex flex-col gap-2.5 min-h-0 flex-[3]">
+    <aside className="flex flex-col gap-3 lg:min-h-0 lg:h-full">
+      <div className="rounded-xl border border-borderSubtle bg-[#111827] p-3 flex flex-col gap-2.5 lg:min-h-0 lg:flex-[3]">
         <div className="flex items-center justify-between">
           <div>
             <h2 className="text-[13px] font-semibold text-[#F8FAFC]">Demo simulator</h2>
@@ -119,7 +119,7 @@ export function DemoSimulator({ orders, activeAction, demoRunning, onTrigger, on
           )}
         </button>
 
-        <div className="ops-scroll overflow-y-auto min-h-0 flex flex-col gap-2.5 pr-0.5">
+        <div className="ops-scroll overflow-y-auto max-h-[320px] lg:max-h-none lg:min-h-0 flex flex-col gap-2.5 pr-0.5">
           {GROUPS.map((group) => (
             <div key={group.title} className="flex flex-col gap-1">
               <h3 className="text-[11px] font-medium text-[#64748B] px-0.5">{group.title}</h3>
@@ -148,7 +148,7 @@ export function DemoSimulator({ orders, activeAction, demoRunning, onTrigger, on
         </div>
       </div>
 
-      <div className="rounded-xl border border-borderSubtle bg-[#111827] flex flex-col min-h-0 flex-[2] overflow-hidden">
+      <div className="rounded-xl border border-borderSubtle bg-[#111827] flex flex-col max-h-[280px] lg:max-h-none lg:min-h-0 lg:flex-[2] overflow-hidden">
         <div className="px-3 py-2 border-b border-borderSubtle flex items-center justify-between shrink-0">
           <h3 className="text-[12.5px] font-semibold text-[#F8FAFC]">Orders</h3>
           <span className="font-mono text-[11px] text-[#94A3B8] tabular-nums">{orders.length}</span>

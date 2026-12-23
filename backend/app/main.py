@@ -12,14 +12,15 @@ from fastapi.responses import JSONResponse
 from app.config import settings, validate_production_secrets
 from app.database import create_db_and_tables
 from app.routers import agent_tools, dashboard, simulator, webhooks
-from app.services.followups import scheduler_loop
+from app.services.followups import recover_stuck_followups, scheduler_loop
 
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
-    """Validate live secrets, create tables, then run the follow-up scheduler."""
+    """Validate live secrets, create tables, recover crashed claims, run scheduler."""
     validate_production_secrets(settings)
     create_db_and_tables()
+    recover_stuck_followups()
     stop = asyncio.Event()
     task = asyncio.create_task(scheduler_loop(stop)) if settings.FOLLOWUP_SCHEDULER_ENABLED else None
     try:

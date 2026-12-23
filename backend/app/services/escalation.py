@@ -14,8 +14,8 @@ from typing import Any
 from sqlmodel import Session, select
 
 from app.config import settings
-from app.models import AgentAuditLog, Escalation, NdrEvent, Order, utcnow
-from app.services.guardrails import mask_phone_dpdp
+from app.models import AgentAuditLog, Escalation, MerchantSettings, NdrEvent, Order, utcnow
+from app.services.guardrails import mask_phone_dpdp, sanitize_recording_url
 
 PRIORITY_RULES: dict[str, str] = {
     "FAKE_ATTEMPT_REPEAT": "P1",
@@ -120,7 +120,14 @@ def priority_for(category: str, order: Order) -> str:
     return priority
 
 
-def sla_minutes(priority: str) -> int:
+def sla_minutes(priority: str, session: Session | None = None) -> int:
+    if session is not None:
+        row = session.get(MerchantSettings, "default")
+        if row is not None:
+            return {
+                "P1": row.sla_p1_minutes,
+                "P2": row.sla_p2_minutes,
+            }.get(priority, row.sla_p3_minutes)
     return {
         "P1": settings.SLA_P1_MINUTES,
         "P2": settings.SLA_P2_MINUTES,
@@ -229,6 +236,7 @@ def open_escalation(
     from app.services.lifecycle import set_status
 
     category = (category or "MANUAL_REVIEW").upper()
+    voice_recording_url = sanitize_recording_url(voice_recording_url)
     existing = session.exec(
         select(Escalation).where(
             Escalation.order_id == order.id,
@@ -237,7 +245,8 @@ def open_escalation(
         )
     ).first()
     priority = priority_for(category, order)
-    due = utcnow() + timedelta(minutes=sla_minutes(priority))
+    minutes = sla_minutes(priority, session=session)
+    due = utcnow() + timedelta(minutes=minutes)
     brief = build_handoff_brief(
         session, order, category=category, summary=summary, priority=priority,
         sla_due_iso=due.isoformat(), voice_recording_url=voice_recording_url,
@@ -281,7 +290,7 @@ def open_escalation(
         session, order_id=order.id, phone=order.phone, channel="WHATSAPP_AI",
         step_name="ESCALATED_TO_OPS",
         decision_detail=(
-            f"Ticket ESC-{esc.id} ({priority}, SLA {sla_minutes(priority)} min) for {category}. "
+            f"Ticket ESC-{esc.id} ({priority}, SLA {minutes} min) for {category}. "
             "Assigned to a human in Kipps Inbox with a structured handoff brief."
         ),
         payload={"ticket_id": f"ESC-{esc.id}", "priority": priority, "brief": brief},

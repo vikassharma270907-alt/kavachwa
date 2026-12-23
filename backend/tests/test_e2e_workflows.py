@@ -144,10 +144,18 @@ def test_upi_discount_guardrail_and_hmac(client: TestClient) -> None:
             "payment_link": {
                 "entity": {
                     "id": link_body["upi_link_id"],
+                    "status": "paid",
                     "notes": {"order_id": "KW-UPI-1"},
                 }
             },
-            "payment": {"entity": {"id": "pay_test_123", "method": "upi"}},
+            "payment": {
+                "entity": {
+                    "id": "pay_test_123",
+                    "method": "upi",
+                    "amount": link_body["payable_amount_inr"] * 100,
+                    "currency": "INR",
+                }
+            },
         },
     }
     raw_body = json.dumps(webhook_data).encode("utf-8")
@@ -284,6 +292,9 @@ def test_pincode_change_forces_escalation(client: TestClient) -> None:
 
 def test_voice_webhook_updates_audit_trail(client: TestClient) -> None:
     """Voice AI completion webhook logs transcript and attaches audio URL to escalation."""
+    # KW-VOICE-1 hashes into the default 10% holdout bucket (bucket 659); disable holdout
+    # to test the treatment voice-webhook path (same pattern as test_cancel_saves_freight).
+    assert client.put("/api/v1/dashboard/settings", json={"holdout_pct": 0.0}).status_code == 200
     client.post(
         "/api/v1/webhooks/order-created",
         json={
@@ -380,6 +391,9 @@ def test_duplicate_cod_velocity_detection(client: TestClient) -> None:
 
 def test_out_for_delivery_proactive_ping(client: TestClient) -> None:
     """Proactive morning Out-for-Delivery webhook logs WHATSAPP_FLOW ping and KPI."""
+    # KW-OFD-1 hashes into the default 10% holdout bucket (bucket 139); disable holdout
+    # to test the treatment OFD ping path (same pattern as test_cancel_saves_freight).
+    assert client.put("/api/v1/dashboard/settings", json={"holdout_pct": 0.0}).status_code == 200
     client.post(
         "/api/v1/webhooks/order-created",
         json={

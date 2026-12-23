@@ -58,7 +58,7 @@ function CallLogPreview() {
     ['Rahul', '16:05', 'Incoming'],
   ];
   return (
-    <div className="w-56 rounded-md bg-[#111B21] p-2 flex flex-col gap-1">
+    <div className="w-full max-w-[224px] rounded-md bg-[#111B21] p-2 flex flex-col gap-1">
       <div className="text-[10px] text-[#8696A0]">Recents · Today</div>
       {rows.map(([name, time, kind]) => (
         <div key={name} className="flex items-center justify-between text-[11px] text-[#E9EDEF]">

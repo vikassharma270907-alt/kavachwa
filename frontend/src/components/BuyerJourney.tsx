@@ -137,9 +137,9 @@ function KippsContactCard({ order, event }: { order: OrderRecord | null; event: 
             <span className="font-mono text-[11px] text-[#94A3B8]">{event.phone_masked}</span>
           </div>
           <div className="flex flex-wrap gap-1">
-            {tags.map((t) => (
+            {tags.map((t, i) => (
               <span
-                key={t}
+                key={`${i}-${t}`}
                 className={`rounded-full border px-2 py-0.5 text-[10.5px] font-mono ${
                   t === 'needs-human'
                     ? 'border-[#F43F5E]/40 bg-[#F43F5E]/12 text-[#FDA4AF]'
@@ -342,18 +342,18 @@ export function BuyerJourney({ state, selectedOrderId, onSelectOrder }: BuyerJou
   );
 
   return (
-    <div className="h-full min-h-0 grid grid-cols-12 gap-3">
-      <div className="col-span-12 md:col-span-3 xl:col-span-2 min-h-0">
+    <div className="lg:h-full lg:min-h-0 grid grid-cols-12 gap-3 content-start items-stretch">
+      <div className="col-span-12 md:col-span-3 xl:col-span-2 h-[220px] lg:h-full lg:min-h-0">
         <OrderPicker orders={state.orders} selectedId={orderId} onSelect={onSelectOrder} />
       </div>
-      <div className="col-span-12 md:col-span-5 xl:col-span-4 min-h-0">
+      <div className="col-span-12 md:col-span-5 xl:col-span-4 h-[520px] lg:h-full lg:min-h-0">
         <WhatsAppPhone
           order={order}
           messages={messages}
           demoAudioAvailable={state.config?.demo_call_recording_available === true}
         />
       </div>
-      <div className="col-span-12 md:col-span-4 xl:col-span-6 min-h-0 ops-scroll overflow-y-auto flex flex-col gap-3 pr-0.5">
+      <div className="col-span-12 md:col-span-4 xl:col-span-6 lg:min-h-0 lg:h-full ops-scroll lg:overflow-y-auto flex flex-col gap-3 pr-0.5">
         <KippsContactCard order={order} event={latestCrm} />
         <div className="grid grid-cols-1 xl:grid-cols-2 gap-3">
           <StageTimeline transitions={transitions} />

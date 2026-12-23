@@ -38,11 +38,17 @@ def _group_metrics(orders: list[Order]) -> dict[str, Any]:
     total = len(orders)
     returned_rto = sum(1 for o in orders if o.status == "RTO_CONFIRMED")
     delivered = sum(1 for o in orders if o.status == "DELIVERED")
-    rto_rate = round(returned_rto / total, 4) if total > 0 else 0.0
+    cancelled_pre_dispatch = sum(1 for o in orders if o.status == "CANCELLED_PRE_DISPATCH")
+    # Only shipped orders with a final outcome belong in the RTO denominator;
+    # in-flight orders and unshipped pre-dispatch cancels are excluded to avoid bias.
+    resolved = returned_rto + delivered
+    rto_rate = round(returned_rto / resolved, 4) if resolved > 0 else 0.0
     return {
         "total": total,
+        "resolved": resolved,
         "returned_rto": returned_rto,
         "delivered": delivered,
+        "cancelled_pre_dispatch": cancelled_pre_dispatch,
         "rto_rate": rto_rate,
     }
 
@@ -61,21 +67,22 @@ def compute_holdout_report(
     treatment = _group_metrics(treatment_orders)
 
     has_enough_data = (
-        control["total"] >= MIN_HOLDOUT_SAMPLE_PER_GROUP
-        and treatment["total"] >= MIN_HOLDOUT_SAMPLE_PER_GROUP
+        control["resolved"] >= MIN_HOLDOUT_SAMPLE_PER_GROUP
+        and treatment["resolved"] >= MIN_HOLDOUT_SAMPLE_PER_GROUP
     )
     if has_enough_data:
         status = "measured"
         lift_pp: float | None = round((control["rto_rate"] - treatment["rto_rate"]) * 100, 2)
         note = (
-            f"Measured across {control['total']} control and {treatment['total']} treatment orders."
+            f"Measured across {control['resolved']} resolved control and "
+            f"{treatment['resolved']} resolved treatment shipments."
         )
     else:
         status = "not enough data"
         lift_pp = None
         note = (
-            f"Need at least {MIN_HOLDOUT_SAMPLE_PER_GROUP} orders in both control "
-            f"({control['total']}) and treatment ({treatment['total']}) groups to measure lift."
+            f"Need at least {MIN_HOLDOUT_SAMPLE_PER_GROUP} resolved orders in both control "
+            f"({control['resolved']}) and treatment ({treatment['resolved']}) groups to measure lift."
         )
 
     return {

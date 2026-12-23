@@ -6,6 +6,7 @@ import type { MerchantSettings, MerchantSettingsUpdate } from '../types';
 
 interface MerchantSettingsPanelProps {
   merchantId?: string;
+  connectionEpoch?: number;
   onAdminAuthError?: (label: string, message: string, retry: () => Promise<void>) => void;
   onSaved?: (settings: MerchantSettings) => void;
 }
@@ -40,6 +41,7 @@ function parseNumericField(raw: string, label: string): { value: number } | { er
 
 export function MerchantSettingsPanel({
   merchantId = 'default',
+  connectionEpoch = 0,
   onAdminAuthError,
   onSaved,
 }: MerchantSettingsPanelProps) {
@@ -66,7 +68,7 @@ export function MerchantSettingsPanel({
 
   useEffect(() => {
     void load();
-  }, [load]);
+  }, [load, connectionEpoch]);
 
   const updateField = (key: keyof FormValues, value: string) => {
     setForm((prev) => (prev ? { ...prev, [key]: value } : prev));
@@ -166,9 +168,23 @@ export function MerchantSettingsPanel({
         )}
       </div>
 
-      {loading || !form ? (
+      {loading ? (
         <div className="rounded-lg border border-borderSubtle bg-[#0F172A]/80 px-3 py-6 text-center text-[11.5px] text-[#64748B]">
           Loading settings…
+        </div>
+      ) : !form ? (
+        <div
+          role="alert"
+          className="rounded-lg border border-[#F43F5E]/35 bg-[#1F1218] px-3 py-3 flex items-center justify-between gap-3 text-[11.5px] text-[#FDA4AF]"
+        >
+          <span>{error || 'Unable to load merchant settings.'}</span>
+          <button
+            type="button"
+            onClick={() => void load()}
+            className="shrink-0 rounded-md border border-[#F43F5E]/40 bg-[#F43F5E]/15 hover:bg-[#F43F5E]/25 px-2.5 py-1 text-[11px] font-medium text-[#FDA4AF] transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#38BDF8]"
+          >
+            Retry
+          </button>
         </div>
       ) : (
         <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-3">

@@ -113,10 +113,17 @@ def is_live_mode(cfg: Settings | None = None) -> bool:
     return crm_live or (not target.RAZORPAY_MOCK_MODE) or (not target.MOCK_COURIER_MODE)
 
 
-def validate_production_secrets(cfg: Settings | None = None) -> None:
-    """Fail fast outside mock mode if required webhook or tool secrets are missing/default."""
+def is_prod_env(cfg: Settings | None = None) -> bool:
+    """True when APP_ENV explicitly marks a production deployment."""
     target = cfg or settings
-    if not is_live_mode(target):
+    return (target.APP_ENV or "").strip().lower() in {"prod", "production"}
+
+
+def validate_production_secrets(cfg: Settings | None = None) -> None:
+    """Fail fast outside mock mode (or in APP_ENV=production) if required secrets are unsafe."""
+    target = cfg or settings
+    prod = is_prod_env(target)
+    if not is_live_mode(target) and not prod:
         return
     errors: list[str] = []
     rzp_secret = (target.RAZORPAY_WEBHOOK_SECRET or "").strip()
@@ -126,6 +133,11 @@ def validate_production_secrets(cfg: Settings | None = None) -> None:
         errors.append("KIPPS_TOOL_SHARED_SECRET must be set")
     if is_placeholder(target.COURIER_WEBHOOK_SECRET) and is_placeholder(target.COURIER_WEBHOOK_API_KEY):
         errors.append("COURIER_WEBHOOK_SECRET must be set")
+    if prod:
+        if is_placeholder(target.ORDER_CREATED_WEBHOOK_SECRET):
+            errors.append("ORDER_CREATED_WEBHOOK_SECRET must be set")
+        if is_placeholder(target.KAVACH_ADMIN_TOKEN):
+            errors.append("KAVACH_ADMIN_TOKEN must be set")
     if errors:
         raise RuntimeError(
             "Refusing to start outside mock mode with unsafe secrets: " + "; ".join(errors)

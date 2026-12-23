@@ -283,13 +283,43 @@ export const FOLLOWUP_LABELS: Record<string, string> = {
 };
 
 /**
+ * Allow only http(s) URLs or same-origin relative paths (reject protocol-relative
+ * `//`, `javascript:`, `data:`, etc.).
+ */
+export function isSafeMediaOrRelativeUrl(url: string): boolean {
+  const trimmed = url.trim();
+  if (!trimmed) return false;
+  if (trimmed.startsWith('/') && !trimmed.startsWith('//')) return true;
+  try {
+    const parsed = new URL(trimmed);
+    return parsed.protocol === 'https:' || parsed.protocol === 'http:';
+  } catch {
+    return false;
+  }
+}
+
+/** Allow only http(s) external links, returning `fallback` otherwise. */
+export function safeExternalUrl(url: string | null | undefined, fallback = 'https://app.kipps.ai/inbox'): string {
+  if (!url) return fallback;
+  const trimmed = url.trim();
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol === 'https:' || parsed.protocol === 'http:') return trimmed;
+  } catch {
+    // fall through
+  }
+  return fallback;
+}
+
+/**
  * Simulated Voice AI calls point at the backend's demo-audio endpoint. Only show a
  * player for them when a real recording is bundled; live Kipps recordings always play.
  */
 export function playableRecordingUrl(url: string | null | undefined, demoAudioAvailable: boolean): string | null {
-  if (!url) return null;
-  if (url.includes('/dashboard/demo-audio.wav') && !demoAudioAvailable) return null;
-  return url;
+  if (!url || !isSafeMediaOrRelativeUrl(url)) return null;
+  const trimmed = url.trim();
+  if (trimmed.includes('/dashboard/demo-audio.wav') && !demoAudioAvailable) return null;
+  return trimmed;
 }
 
 export function parseIso(iso?: string | null): number {

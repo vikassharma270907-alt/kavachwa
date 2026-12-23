@@ -21,6 +21,7 @@ import {
   parseJsonSafe,
   parseObject,
   playableRecordingUrl,
+  safeExternalUrl,
 } from '../utils';
 
 interface EscalationDossierProps {
@@ -149,8 +150,8 @@ export function EscalationDossier({
                       Already done by automation
                     </div>
                     <ul className="mt-1 flex flex-wrap gap-1">
-                      {brief.ai_actions_taken.map((a) => (
-                        <li key={a} className="rounded bg-[#162033] px-1.5 py-0.5 text-[10.5px] text-[#E2E8F0]">
+                      {brief.ai_actions_taken.map((a, idx) => (
+                        <li key={`${idx}-${a}`} className="rounded bg-[#162033] px-1.5 py-0.5 text-[10.5px] text-[#E2E8F0]">
                           {a}
                         </li>
                       ))}
@@ -166,9 +167,16 @@ export function EscalationDossier({
                     </div>
                     {ndr?.proof_summary && <p className="text-[11px] leading-relaxed text-[#E2E8F0]">{ndr.proof_summary}</p>}
                     {ndr?.dispute_ticket_id && (
-                      <p className="flex items-center gap-1 text-[10.5px] font-mono text-[#94A3B8]">
-                        <FileCheck2 className="h-3 w-3 text-[#F59E0B]" />
-                        {ndr.dispute_ticket_id} · {ndr.awb_code} · attempt {ndr.attempt_count} · reattempt {ndr.reattempt_date}
+                      <p className="flex items-center gap-1 text-[10.5px] font-mono text-[#94A3B8] flex-wrap">
+                        <FileCheck2 className="h-3 w-3 text-[#F59E0B] shrink-0" />
+                        {[
+                          ndr.dispute_ticket_id,
+                          ndr.awb_code || null,
+                          `attempt ${ndr.attempt_count}`,
+                          ndr.reattempt_date ? `reattempt ${ndr.reattempt_date}` : null,
+                        ]
+                          .filter(Boolean)
+                          .join(' · ')}
                       </p>
                     )}
                   </div>
@@ -223,7 +231,7 @@ export function EscalationDossier({
                   </button>
                 </div>
                 <a
-                  href={kippsInboxUrl}
+                  href={safeExternalUrl(kippsInboxUrl)}
                   target="_blank"
                   rel="noreferrer"
                   className="w-full inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#38BDF8]/35 bg-[#38BDF8]/10 hover:bg-[#38BDF8]/20 text-[#7DD3FC] font-medium text-[11.5px] py-1.5 px-3 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#38BDF8]"

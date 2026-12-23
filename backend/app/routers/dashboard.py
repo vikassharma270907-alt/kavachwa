@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import hmac
 import io
 import json
 import math
@@ -11,7 +12,7 @@ import struct
 from typing import Any
 import wave
 
-from fastapi import APIRouter, Depends, Query, Response
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import BaseModel, Field
 from sqlmodel import Session, delete, select
@@ -44,7 +45,16 @@ from app.services.experiment import (
     get_merchant_settings,
 )
 from app.services.followups import advance_schedule, run_due_followups
-from app.services.guardrails import build_evidence_pack, summarize_guardrails
+from app.services.guardrails import build_evidence_pack, mask_phone_dpdp, summarize_guardrails
+
+
+def _require_admin_if_configured(request: Request) -> None:
+    token = settings.KAVACH_ADMIN_TOKEN.strip()
+    if not token:
+        return
+    supplied = request.headers.get("x-admin-token", "")
+    if not hmac.compare_digest(supplied.encode(), token.encode()):
+        raise HTTPException(status_code=401, detail="Admin token required")
 
 router = APIRouter(prefix="/api/v1", tags=["dashboard"])
 
@@ -152,8 +162,10 @@ async def get_compliance(session: Session = Depends(get_session)) -> dict[str, A
 
 
 @router.get("/dashboard/kipps-status")
-async def get_kipps_status(check: bool = Query(default=False)) -> dict[str, Any]:
+async def get_kipps_status(request: Request, check: bool = Query(default=False)) -> dict[str, Any]:
     """Which Kipps pieces are configured. `check=true` runs the zero-credit credential test."""
+    if check:
+        _require_admin_if_configured(request)
     workflows = {
         "cod_verify": settings.KIPPS_WORKFLOW_COD_VERIFY_URL,
         "ndr_rescue": settings.KIPPS_WORKFLOW_NDR_RESCUE_URL,
@@ -179,7 +191,13 @@ async def get_kipps_status(check: bool = Query(default=False)) -> dict[str, Any]
 @router.get("/dashboard/followups")
 async def list_followups(session: Session = Depends(get_session)) -> dict[str, Any]:
     rows = session.exec(select(FollowUp).order_by(FollowUp.due_at)).all()
-    return {"ok": True, "followups": [r.model_dump(mode="json") for r in rows]}
+    payload = []
+    for r in rows:
+        item = r.model_dump(mode="json")
+        if item.get("phone"):
+            item["phone"] = mask_phone_dpdp(str(item["phone"]))
+        payload.append(item)
+    return {"ok": True, "followups": payload}
 
 
 @router.post("/dashboard/followups/run-due")
@@ -252,9 +270,11 @@ async def update_merchant_settings(
 
 
 @router.get("/dashboard/evidence-pack/{order_id}")
-async def get_evidence_pack(order_id: str, masked: bool = Query(default=True),
+async def get_evidence_pack(order_id: str, request: Request, masked: bool = Query(default=True),
                             session: Session = Depends(get_session)) -> dict[str, Any]:
     """SHA-256 checksummed, DPDP-masked courier dispute evidence bundle."""
+    if not masked:
+        _require_admin_if_configured(request)
     order = session.get(Order, order_id)
     if order is None:
         return {"ok": False, "reason": "ORDER_NOT_FOUND"}

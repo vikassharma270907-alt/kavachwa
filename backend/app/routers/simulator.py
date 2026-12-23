@@ -22,7 +22,7 @@ from sqlmodel import Session, select
 from app import database
 from app.config import settings
 from app.database import get_session
-from app.models import Escalation, NdrEvent, Order, UpiLink
+from app.models import Escalation, Order, UpiLink
 from app.routers import agent_tools as tools
 from app.routers import webhooks as hooks
 from app.routers.dashboard import clear_all_tables
@@ -80,6 +80,7 @@ async def create_demo_order(session: Session, index: int, order_id: str | None =
             item_summary=item, cod_amount_inr=amount, address_raw=address, pincode=pincode,
         ),
         session,
+        force_no_holdout=True,
     )
 
 
@@ -229,6 +230,7 @@ async def simulate_duplicate_cod(session: Session = Depends(get_session)) -> dic
                                   cod_amount_inr=base.cod_amount_inr, address_raw=base.address_raw,
                                   pincode=base.pincode),
         session,
+        force_no_holdout=True,
     )
 
 
@@ -459,7 +461,10 @@ async def scene_guardrails(pace: float) -> None:
         dup = await hooks.process_order_created(
             hooks.OrderCreatedPayload(order_id="KW-DEMO-1045", customer_name="Rohan Gupta", phone=_demo_phone(2),
                                       item_summary="Trail Runner Shoes (repeat)", cod_amount_inr=1599,
-                                      address_raw="Civil Lines Agra", pincode="282002"), s)
+                                      address_raw="Civil Lines Agra", pincode="282002"),
+            s,
+            force_no_holdout=True,
+        )
         _ = dup
     await _pause(2.0, pace)
     with Session(database.engine) as s:

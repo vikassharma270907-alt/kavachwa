@@ -38,7 +38,33 @@ def mask_address_dpdp(address: str | None) -> str:
     raw = (address or "").strip()
     if not raw:
         return ""
-    return re.sub(r"\b([A-Za-z]?-?\d{1,4}[A-Za-z]?)\b", "[UNIT]", raw, count=1)
+    return re.sub(r"\b([A-Za-z]?-?\d{1,4}[A-Za-z]?)\b", "[UNIT]", raw)
+
+
+def scrub_phones_dpdp(text: str | None) -> str:
+    """Mask embedded Indian phone numbers inside free-text fields without mangling AWBs."""
+    raw = text or ""
+    if not raw:
+        return ""
+    return re.sub(
+        r"(?<![A-Za-z0-9])(?:\+?91[\s-]?)?[6-9]\d{9}(?!\d)",
+        lambda m: mask_phone_dpdp(m.group(0)),
+        raw,
+    )
+
+
+def sanitize_recording_url(url: str | None) -> str | None:
+    """Allow only http(s) URLs or single-leading-slash relative paths for audio playback."""
+    if not isinstance(url, str):
+        return None
+    cleaned = url.strip()
+    if not cleaned or any(ord(ch) < 32 for ch in cleaned):
+        return None
+    if cleaned.startswith("/") and not cleaned.startswith("//"):
+        return cleaned
+    if re.match(r"^https?://", cleaned, re.IGNORECASE):
+        return cleaned
+    return None
 
 
 def validate_fake_ndr_evidence(
@@ -93,11 +119,12 @@ def build_evidence_pack(
         except json.JSONDecodeError:
             payload = {}
         if log.channel == "VOICE_AI" and payload.get("transcript"):
+            raw_transcript = payload.get("transcript")
             voice_transcripts.append(
                 {
                     "step": log.step_name,
-                    "transcript": payload.get("transcript"),
-                    "recorded_url": payload.get("recorded_url"),
+                    "transcript": scrub_phones_dpdp(str(raw_transcript)) if dpdp_masked else raw_transcript,
+                    "recorded_url": sanitize_recording_url(payload.get("recorded_url")),
                     "outcome": payload.get("outcome"),
                     "timestamp": log.created_at.isoformat() if log.created_at else None,
                 }
@@ -113,7 +140,7 @@ def build_evidence_pack(
             guardrail_events.append(
                 {
                     "step_name": log.step_name,
-                    "detail": log.decision_detail,
+                    "detail": scrub_phones_dpdp(log.decision_detail) if dpdp_masked else log.decision_detail,
                     "timestamp": log.created_at.isoformat() if log.created_at else None,
                 }
             )
@@ -121,7 +148,7 @@ def build_evidence_pack(
             {
                 "channel": log.channel,
                 "step_name": log.step_name,
-                "decision_detail": log.decision_detail,
+                "decision_detail": scrub_phones_dpdp(log.decision_detail) if dpdp_masked else log.decision_detail,
                 "rupees_saved_delta": log.rupees_saved_delta,
                 "timestamp": log.created_at.isoformat() if log.created_at else None,
             }
@@ -172,7 +199,7 @@ def build_evidence_pack(
                 "reattempt_date": n.reattempt_date,
                 "fake_attempt_flagged": n.fake_attempt_flagged,
                 "proof_type": n.proof_type,
-                "proof_summary": n.proof_summary,
+                "proof_summary": scrub_phones_dpdp(n.proof_summary) if dpdp_masked else n.proof_summary,
                 "courier_api_status": n.courier_api_status,
                 "dispute_ticket_id": n.dispute_ticket_id,
             }
@@ -184,8 +211,8 @@ def build_evidence_pack(
                 "ticket_id": f"ESC-{e.id}",
                 "trigger_category": e.trigger_category,
                 "status": e.status,
-                "summary_dossier": e.summary_dossier,
-                "voice_recording_url": e.voice_recording_url,
+                "summary_dossier": scrub_phones_dpdp(e.summary_dossier) if dpdp_masked else e.summary_dossier,
+                "voice_recording_url": sanitize_recording_url(e.voice_recording_url),
             }
             for e in escalations
         ],
