@@ -21,10 +21,10 @@ Last updated: 23 Dec 2026, about 05:45 IST. Hackathon deadline: 23 Dec 2026, 11:
 ## Waiting on the author
 
 * Watch the video once and approve it (by ear: the voice says "Vikas" and "KavachWA").
-* Approve creating the public GitHub repository and pushing (planned name `kavachwa`; the
-  closing slide shows `github.com/vikassharma270907-alt/kavachwa`).
-* Upload the video to YouTube, add the link to the README, submit the form
-  (https://forms.gle/evkAvZajzZC7c4UFA).
+* Upload the video to YouTube (text and chapters in `demo_pipeline/YOUTUBE_UPLOAD.md`), add the
+  link to the README, submit the form (https://forms.gle/evkAvZajzZC7c4UFA).
+
+The public repository is live: https://github.com/vikassharma270907-alt/kavachwa (pushed 23 Dec 2026).
 * Live WhatsApp sends need Meta display-name approval (error 131037).
 
 ## How to resume
