@@ -14,6 +14,10 @@ Last updated: 23 Dec 2026. Hackathon deadline: 23 Dec 2026, 11:59 PM IST.
   follow-up timelines, per-order decisions), analytics with realized and expected savings,
   compliance strip, reduced-motion support, panel error boundaries. `npm run build` passes.
 * Kipps workspace: 12 custom fields and 23 tags created through the Contacts API (zero credits).
+  Verified **live** Contacts API upsert (`KIPPS_CRM_MODE=live`, masked `+91****5825`, zero
+  credits, 23 Dec 2026): `HTTP 200`, `SYNCED`, contact ID `a39def04-93cb-4e80-b501-e6188ef74eae`,
+  tags `cod-hold`, `kavachwa`, `risk-high`, `stage-verification-pending`, and all 12
+  `kavach_*` custom fields written.
   All 10 `UTILITY` WhatsApp templates submitted verbatim to Meta under Callback Desk
   (`+1 555-919-6713`, `PENDING` review): `kavachwa_cod_verify_v1`,
   `kavachwa_cod_verify_hi_v1`, `kavachwa_cod_verify_ta_v1`, `kavachwa_cod_verify_te_v1`,
