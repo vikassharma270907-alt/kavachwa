@@ -109,7 +109,7 @@ export function DemoSimulator({ orders, activeAction, demoRunning, onTrigger, on
           {activeAction === 'full-demo' || demoRunning ? (
             <>
               <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              <span>Running the full story…</span>
+              <span>Running the demo…</span>
             </>
           ) : (
             <>

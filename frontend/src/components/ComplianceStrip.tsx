@@ -18,6 +18,7 @@ export function ComplianceStrip({ compliance }: ComplianceStripProps) {
   return (
     <section
       aria-label="Hackathon submission checklist"
+      data-shot="compliance"
       className="rounded-xl border border-borderSubtle bg-[#111827] px-3 py-2 flex items-center gap-3 overflow-x-auto ops-scroll"
     >
       <div className="shrink-0 pr-3 border-r border-borderSubtle">

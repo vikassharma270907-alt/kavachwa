@@ -511,7 +511,7 @@ async def run_scenes(names: list[str], reset: bool, pace: float) -> None:
     with Session(database.engine) as s:
         from app.routers.helpers import build_dashboard_state
 
-        broadcaster.publish({"type": "full_demo_complete", "state": build_dashboard_state(s)})
+        broadcaster.publish({"type": "full_demo_complete", "scenes": names, "state": build_dashboard_state(s)})
 
 
 @router.post("/scene/{name}")

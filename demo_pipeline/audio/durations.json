@@ -1,83 +1,151 @@
 {
   "source": "voicebox",
-  "voicebox_url": "http://127.0.0.1:17493",
+  "engine": "luxtts",
   "profile_name": "vikas voice",
-  "profile_id": "904a4d18-c034-4e2c-83ff-4fc43fbf03ab",
-  "total_audio_seconds": 201.116,
-  "total_video_estimate_seconds": 205.616,
+  "total_audio_seconds": 232.329,
   "slides": [
     {
       "id": 1,
-      "slug": "cod_rto_crisis",
-      "title": "The \u20b9695/Parcel COD RTO Crisis",
+      "slug": "title",
+      "title": "KavachWA",
       "file": "slide_01.wav",
-      "duration_seconds": 23.971,
-      "text": "Every day, Indian D2C brands lose twenty-five to forty percent of Cash-on-Delivery orders to Return-to-Origin. Each failed parcel burns two hundred fifteen rupees in direct freight and packaging, and six hundred ninety-five rupees after customer acquisition. Manual calls cost fifteen rupees each and barely reach thirty-five percent of buyers. Meet KavachWA, built for Kipps AI Season Two, Track Two and Three."
+      "duration_seconds": 12.846,
+      "text": "Hi, I am Vikas. This is KavachWA, a WhatsApp agent on Kipps.AI that stops risky cash-on-delivery orders before they ship, and fights fake delivery failures after.",
+      "tts": "Hi, I am Vi-kaas. This is Ka-vatch, W A. A WhatsApp agent on Kips dot A I that stops risky cash on delivery orders before they ship, and fights fake delivery failures after.",
+      "accuracy": 0.774,
+      "heard": "Hi, I am because this is co-wash WA. What's app agent on Kips.iI that stops risky cash on delivery orders before they ship and fights fake delivery failures after"
     },
     {
       "id": 2,
-      "slug": "introducing_kavachwa",
-      "title": "Introducing KavachWA",
+      "slug": "problem",
+      "title": "The COD return problem",
       "file": "slide_02.wav",
-      "duration_seconds": 23.504,
-      "text": "KavachWA is a six-step autonomous multilingual WhatsApp-first RTO Shield and Fake-NDR Rescue engine, orchestrated natively on Kipps Flow, AI Agents, Voice AI, and shared Inbox. It verifies risky COD orders, catches duplicates, converts buyers to prepaid UPI, sends morning delivery pings, disputes fake courier attempts, and escalates complex cases with complete dossiers."
+      "duration_seconds": 18.463,
+      "text": "Cash on delivery is half to three quarters of D2C orders in India, and a quarter to forty percent of them come back. Each return burns about ₹215. Fake 'customer not available' reports make it worse with every failed attempt.",
+      "tts": "Cash on delivery is half to three quarters of D to C orders in India, and a quarter to forty percent of them come back. Each return burns about two hundred and fifteen rupees. Fake, customer not available, reports make it worse with every failed attempt.",
+      "accuracy": 0.941,
+      "heard": "Cash on delivery is half to three quarters of D to see orders in India and a quarter to 40% of them come back. Each return burns about 215 rupees. Fake customer, not available, reports make it worse with every failed attempt."
     },
     {
       "id": 3,
-      "slug": "four_tier_architecture",
-      "title": "4-Tier Guardrailed Architecture",
+      "slug": "loop",
+      "title": "One loop that decides, acts and knows when to stop",
       "file": "slide_03.wav",
-      "duration_seconds": 21.114,
-      "text": "We separate deterministic financial guardrails from conversational AI across four tiers. Tier one is Kipps Flow, Hinglish WhatsApp AI, Vision AI, and Voice fallback. Tier two is FastAPI with SQLite audit logs and live SSE streaming. Tier three holds our risk engine, HMAC-verified Razorpay links, and Shiprocket hooks. Tier four is the Merchant Control Tower."
+      "duration_seconds": 15.445,
+      "text": "Kavach runs one loop: score the order, hold the risky ones, verify on WhatsApp, collect a landmark, offer a capped UPI discount, follow up, rescue failed deliveries with proof, and hand off to a human.",
+      "tts": "Ka-vatch runs one loop. Score the order, hold the risky ones, verify on WhatsApp, collect a landmark, offer a capped U P I discount, follow up, rescue failed deliveries with proof, and hand off to a human.",
+      "accuracy": 0.918,
+      "heard": "Covetch runs one loop, score the order, hold the risky ones, verify on WhatsApp, collect a landmark, offer a capped UPI discount, follow up, rescue fail deliveries with proof and hand off to a human."
     },
     {
       "id": 4,
-      "slug": "flow_risk_duplicate_hinglish",
-      "title": "Live Flow 1 \u2014 Risk Scoring, Duplicate Shield & Voice Notes",
+      "slug": "checklist",
+      "title": "Every checklist item, live",
       "file": "slide_04.wav",
-      "duration_seconds": 23.081,
-      "text": "Here is a live eighteen hundred ninety-nine rupee Tier-three COD order. Our deterministic risk engine flags it at seventy-five out of one hundred for high-RTO pincode, missing landmark, and high ticket size. A duplicate twenty-four-hour velocity check adds thirty more points. Before printing an AWB, KavachWA triggers a Meta Utility template and handles Hinglish voice-note address read-back."
+      "duration_seconds": 19.296,
+      "text": "Every item on the Kipps checklist is live. Each buyer is a Kipps contact with stage tags and custom fields. The agent collects, qualifies and quotes. Follow-ups fire on timers, every stage change is recorded, and the voice agent calls when WhatsApp goes quiet.",
+      "tts": "Every item on the Kips checklist is live. Each buyer is a Kips contact with stage tags and custom fields. The agent collects, qualifies and quotes. Follow ups fire on timers, every stage change is recorded, and the voice agent calls when WhatsApp goes quiet.",
+      "accuracy": 0.951,
+      "heard": "every item on the KIPPS checklist is live. Each buyer is a KIPPS contact with stage tags and custom fields. The agent collects, qualifies and quotes. Follow ups fire on timers. Every stage change is recorded and the voice agent calls when WhatsApp goes quiet."
     },
     {
       "id": 5,
-      "slug": "flow_razorpay_upi",
-      "title": "Live Flow 2 \u2014 Margin-Protected 1-Click UPI Conversion",
+      "slug": "demo_cod_shield",
+      "title": "Live demo: COD shield",
       "file": "slide_05.wav",
-      "duration_seconds": 21.111,
-      "text": "Once the address is verified, KavachWA unlocks a one-click Razorpay UPI payment link with a seventy-five rupee instant discount, strictly capped below the two hundred fifteen rupee freight loss. When the buyer pays, our backend validates the raw-body HMAC signature on payment link paid, marks the order prepaid converted, and immediately releases the AWB."
+      "duration_seconds": 28.981,
+      "text": "Here's a ₹1,899 COD order to a high-return Lucknow pincode. It scores 75, so the shipment is held. The buyer replies with a Hinglish voice note. The agent saves the landmark, confirms the order and offers ₹75 off for UPI. Razorpay confirms the payment with a signed webhook, the order turns prepaid, and the Kipps contact moves stage.",
+      "tts": "Here's a nineteen hundred rupee C O D order to a high return Lucknow pin code. It scores seventy five, so the shipment is held. The buyer replies with a Hing-lish voice note. The agent saves the landmark, confirms the order, and offers seventy five rupees off for U P I. Razorpay confirms the payment with a signed webhook, the order turns prepaid, and the Kips contact moves stage.",
+      "accuracy": 0.887,
+      "heard": "Here is a 1900 Rupi COD order to a high return Lucknow pin code. It scores 75 so the shipment is held. The buyer replies with a English voice note. The agent saves the landmark, confirms the order and offers 75 rupees off for UPI. RazorPay confirms the payment with assigned webbook, the order turns prepaid and the Kips contact move stage."
     },
     {
       "id": 6,
-      "slug": "flow_proactive_fake_ndr",
-      "title": "Live Flow 3 \u2014 Proactive Ping & Vision AI Fake-NDR Rescue",
+      "slug": "demo_silent_buyer",
+      "title": "Live demo: silent buyer",
       "file": "slide_06.wav",
-      "duration_seconds": 21.778,
-      "text": "On delivery morning, KavachWA sends a proactive Out-for-Delivery ping so buyers confirm availability early. If a courier logs a fake attempt-two NDR, the buyer taps Nobody Came and uploads a call-log screenshot. Kipps Vision AI verifies zero incoming calls, flags the fake attempt, and schedules a non-Sunday Shiprocket reattempt, shifting Sunday dates automatically to Monday."
+      "duration_seconds": 17.003,
+      "text": "This buyer never replies. The scheduler sends a WhatsApp reminder, then the voice agent calls. The buyer confirms on the call, the post-call webhook updates the order, and every pending follow-up is cancelled, so nobody is chased after answering.",
+      "tts": "This buyer never replies. The scheduler sends a WhatsApp reminder, then the voice agent calls. The buyer confirms on the call, the post call webhook updates the order, and every pending follow up is cancelled, so nobody is chased after answering.",
+      "accuracy": 0.974,
+      "heard": "This buyer never replies. The scheduler sends a WhatsApp reminder, then the voice agent calls. The buyer confirms on the call, the post call webbook updates the order and every pending follow-up is cancelled. So nobody is chased after answering."
     },
     {
       "id": 7,
-      "slug": "flow_voice_escalation",
-      "title": "Live Flow 4 \u2014 Outbound Voice AI & Smart Escalation",
+      "slug": "demo_ndr_rescue",
+      "title": "Live demo: fake-NDR rescue",
       "file": "slide_07.wav",
-      "duration_seconds": 21.372,
-      "text": "If a high-risk buyer stays unresponsive for two minutes, Kipps triggers an outbound Hinglish Voice AI call powered by Sarvam and Deepgram. Completed calls log transcripts and recorded audio straight into the audit trail. On repeat attempt-two disputes or post-dispatch pincode changes, KavachWA stops automation and executes Assign to Human Agent with a full dossier."
+      "duration_seconds": 29.75,
+      "text": "Out for delivery, the delivery partner marks a second failed attempt. The buyer says nobody came and sends a call-log screenshot. Vision AI finds no call, so the agent files a dispute with proof and books a weekday re-attempt. A repeat failure also opens a P1 ticket with a handoff brief. A specialist approves it, the parcel is delivered, and ₹215 is saved.",
+      "tts": "Out for delivery, the delivery partner marks a second failed attempt. The buyer says nobody came, and sends a call log screenshot. Vision A I finds no call, so the agent files a dispute with proof, and books a weekday re-attempt. A repeat failure also opens a priority one ticket with a handoff brief. A specialist approves it, the parcel is delivered, and two hundred and fifteen rupees are saved.",
+      "accuracy": 0.906,
+      "heard": "For delivery, the delivery partner marks a second failed attempt. The buyer says nobody came and sends a call log screenshot. Vision AI finds no calls. So the agent files are dispute with proof and books a weekday reattempt. A repeat failure also opens a priority one ticket with a hand off brief. A specialist approves it. The parcel is delivered and 215 rupees are saved."
     },
     {
       "id": 8,
-      "slug": "control_tower_economics",
-      "title": "Merchant Control Tower & Unit Economics",
+      "slug": "control_tower",
+      "title": "Control tower and human handoff",
       "file": "slide_08.wav",
-      "duration_seconds": 24.386,
-      "text": "Our Merchant Control Tower streams every AI decision, Razorpay webhook, and escalation over live SSE, paired with an interactive ROI calculator and pincode heatmap. At eleven point five paise per Meta Utility template, total verification costs seventy-three paise\u2014ninety-five percent cheaper than manual calls\u2014delivering one point five three lakh direct cash surplus and four point three lakh CAC-adjusted uplift monthly."
+      "duration_seconds": 13.184,
+      "text": "The control tower logs every decision with its reason and the money at stake. Each escalation carries what the automation already did, the evidence, an SLA and one recommended next step.",
+      "tts": "The control tower logs every decision, with its reason and the money at stake. Each escalation carries what the automation already did, the evidence, an S L A, and one recommended next step.",
+      "accuracy": 0.982,
+      "heard": "The control tower logs every decision with its reason and the money at stake. Each escalation carries what the automation already did. The evidence and SLA and one recommended next step."
     },
     {
       "id": 9,
-      "slug": "production_readiness_close",
-      "title": "Production Readiness & Close",
+      "slug": "guardrails",
+      "title": "Guardrails live in code",
       "file": "slide_09.wav",
-      "duration_seconds": 20.8,
-      "text": "KavachWA is ready for production today with zero-flake mock toggles alongside live Shiprocket and Razorpay credentials, eight out of eight passing end-to-end pytest workflows, and over four hundred thirty-five of one thousand Kipps credits reserved. Protect every parcel, rescue every fake NDR, and turn COD chaos into prepaid revenue with KavachWA."
+      "duration_seconds": 18.379,
+      "text": "Guardrails live in code, not in the prompt. No dispute without media proof. Duplicate COD orders are caught. STOP opts a buyer out of everything. Pincode changes after dispatch go to a human, and the discount stays below the cost of a return.",
+      "tts": "Guardrails live in code, not in the prompt. No dispute without media proof. Duplicate C O D orders are caught. Stop opts a buyer out of everything. Pin code changes after dispatch go to a human, and the discount stays below the cost of a return.",
+      "accuracy": 0.938,
+      "heard": "guard rails live in code, not in the prompt, no dispute without media proof. Duplicate COD orders are caught, stop, ops a buyer out of everything. Pin code changes after dispatch, go to a human and the discount stays below the cost of a return."
+    },
+    {
+      "id": 10,
+      "slug": "kipps_workspace",
+      "title": "Running against a real Kipps workspace",
+      "file": "slide_10.wav",
+      "duration_seconds": 17.861,
+      "text": "It runs against a real Kipps workspace: a setup script created 12 custom fields and 23 tags through the Contacts API. Real WhatsApp sends are waiting on Meta's display-name approval, so the demo runs the same code in mock mode.",
+      "tts": "It runs against a real Kips workspace. A setup script created twelve custom fields and twenty three tags through the Contacts A P I. Real WhatsApp sends are waiting on Meta's display name approval, so the demo runs the same code in mock mode.",
+      "accuracy": 0.932,
+      "heard": "It runs against a real KIPPS workspace. A setup script created 12 custom fields and 23 tags through the contacts API. Real WhatsApp Sends are waiting on Metas display name approval, so the demo runs the same code in mock mode."
+    },
+    {
+      "id": 11,
+      "slug": "economics",
+      "title": "Unit economics",
+      "file": "slide_11.wav",
+      "duration_seconds": 19.723,
+      "text": "Each verification costs about 73 paise. At 10,000 orders a month, cutting COD returns by 12 points is worth about ₹1.5 lakh a month in cash, or ₹4 lakh after acquisition cost. It's a model, and every assumption is adjustable.",
+      "tts": "Each verification costs about seventy three paisa. At ten thousand orders a month, cutting C O D returns by twelve points is worth about one and a half lakh rupees a month in cash, or four lakh after acquisition cost. It's a model, and every assumption is adjustable.",
+      "accuracy": 0.967,
+      "heard": "Each verification costs about 73 pisa at 10,000 orders a month, cutting COD returns by 12 points is worth about 1.5 lakh rupees a month in cash or 4 lakh after acquisition cost. It's a model and every assumption is adjustable."
+    },
+    {
+      "id": 12,
+      "slug": "architecture",
+      "title": "How it is built",
+      "file": "slide_12.wav",
+      "duration_seconds": 13.718,
+      "text": "Under the hood: a Python backend, a React control tower, and Kipps for the WhatsApp agent, flows, voice and contacts, with Razorpay and Shiprocket. Forty-five automated tests cover these flows.",
+      "tts": "Under the hood, it is a Python backend, a React control tower, and Kips for the WhatsApp agent, flows, voice and contacts, with Razorpay and Shiprocket. Forty five automated tests cover these flows.",
+      "accuracy": 0.852,
+      "heard": "Under the hood, it is a python backend React control tower and keeps for the WhatsApp agent flows, voice and contacts with razor pay and ship rocket. 45 automated tests cover these flows."
+    },
+    {
+      "id": 13,
+      "slug": "close",
+      "title": "Decides, acts, knows when to stop",
+      "file": "slide_13.wav",
+      "duration_seconds": 7.68,
+      "text": "That is KavachWA. It decides, acts, and knows when to stop. The code is on GitHub. Thanks for watching.",
+      "tts": "That is Ka-vatch, W A. It decides, acts, and knows when to stop. The code is on GitHub. Thanks for watching.",
+      "accuracy": 0.9,
+      "heard": "that is co-watch WA it decides acts and knows when to stop the code is on GitHub. Thanks for watching."
     }
-  ],
-  "tempo_applied": 1.37
+  ]
 }

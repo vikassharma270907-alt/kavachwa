@@ -39,3 +39,6 @@ scripts/
 demo_pipeline/assets/qa_*.png
 demo_pipeline/audio/probe_results.json
 demo_pipeline/clips/
+demo_pipeline/previews/
+demo_pipeline/assets/frames/
+demo_pipeline/demo_test.mp4

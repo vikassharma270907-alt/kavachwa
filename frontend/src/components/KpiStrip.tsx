@@ -8,6 +8,10 @@ interface KpiStripProps {
   crmMode?: string;
 }
 
+function plural(count: number, noun: string): string {
+  return `${count} ${noun}${count === 1 ? '' : 's'}`;
+}
+
 function Tile({
   label,
   value,
@@ -47,12 +51,12 @@ function Pill({ label, value, dot }: { label: string; value: number | string; do
 
 export function KpiStrip({ kpis, crmMode }: KpiStripProps) {
   return (
-    <section className="flex flex-col gap-2">
+    <section data-shot="kpis" className="flex flex-col gap-2">
       <div className="grid grid-cols-2 xl:grid-cols-4 gap-3">
         <Tile
           label="Orders screened"
           value={kpis.orders_screened}
-          sub={`${kpis.active_holds} on hold · ${kpis.duplicate_cod_caught} duplicates`}
+          sub={`${kpis.active_holds} on hold · ${plural(kpis.duplicate_cod_caught, 'duplicate')}`}
           icon={<ShieldAlert className="h-4 w-4 text-[#38BDF8]" strokeWidth={1.8} />}
           accent="text-[#F8FAFC]"
         />
@@ -77,7 +81,7 @@ export function KpiStrip({ kpis, crmMode }: KpiStripProps) {
         <Tile
           label="Fake NDRs disputed"
           value={kpis.fake_ndrs_disputed}
-          sub={`${kpis.escalations_open} escalations open`}
+          sub={`${plural(kpis.escalations_open, 'escalation')} open`}
           icon={<AlertTriangle className="h-4 w-4 text-[#F43F5E]" strokeWidth={1.8} />}
           accent="text-[#F43F5E]"
         />

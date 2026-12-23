@@ -118,7 +118,7 @@ function KippsContactCard({ order, event }: { order: OrderRecord | null; event: 
         : event?.status ?? '—';
 
   return (
-    <section className="rounded-xl border border-borderSubtle bg-[#111827] p-3 flex flex-col gap-2">
+    <section data-shot="contact" className="rounded-xl border border-borderSubtle bg-[#111827] p-3 flex flex-col gap-2">
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <Contact className="h-4 w-4 text-[#E2E8F0]" />
@@ -173,7 +173,7 @@ function KippsContactCard({ order, event }: { order: OrderRecord | null; event: 
 
 function StageTimeline({ transitions }: { transitions: StageTransitionRecord[] }) {
   return (
-    <section className="rounded-xl border border-borderSubtle bg-[#111827] p-3 flex flex-col gap-2 min-h-0">
+    <section data-shot="stages" className="rounded-xl border border-borderSubtle bg-[#111827] p-3 flex flex-col gap-2 min-h-0">
       <div className="flex items-center gap-2">
         <GitCommitHorizontal className="h-4 w-4 text-[#38BDF8]" />
         <h3 className="text-[13px] font-semibold text-[#F8FAFC]">Stage changes</h3>
@@ -228,7 +228,7 @@ function humanizeStep(step: string): string {
 
 function OrderTimeline({ logs }: { logs: AuditLogRecord[] }) {
   return (
-    <section className="rounded-xl border border-borderSubtle bg-[#111827] p-3 flex flex-col gap-2 min-h-0">
+    <section data-shot="decisions" className="rounded-xl border border-borderSubtle bg-[#111827] p-3 flex flex-col gap-2 min-h-0">
       <div className="flex items-center gap-2">
         <ListTree className="h-4 w-4 text-[#94A3B8]" aria-hidden="true" />
         <h3 className="text-[13px] font-semibold text-[#F8FAFC]">Decisions for this order</h3>
@@ -273,7 +273,7 @@ function FollowUpList({ followups, now }: { followups: FollowUpRecord[]; now: nu
     return <Clock3 className="h-3.5 w-3.5 text-[#FCD34D]" />;
   };
   return (
-    <section className="rounded-xl border border-borderSubtle bg-[#111827] p-3 flex flex-col gap-2 min-h-0">
+    <section data-shot="followups" className="rounded-xl border border-borderSubtle bg-[#111827] p-3 flex flex-col gap-2 min-h-0">
       <div className="flex items-center gap-2">
         <BellRing className="h-4 w-4 text-[#FCD34D]" />
         <h3 className="text-[13px] font-semibold text-[#F8FAFC]">Automated follow-ups</h3>
@@ -347,7 +347,11 @@ export function BuyerJourney({ state, selectedOrderId, onSelectOrder }: BuyerJou
         <OrderPicker orders={state.orders} selectedId={orderId} onSelect={onSelectOrder} />
       </div>
       <div className="col-span-12 md:col-span-5 xl:col-span-4 min-h-0">
-        <WhatsAppPhone order={order} messages={messages} />
+        <WhatsAppPhone
+          order={order}
+          messages={messages}
+          demoAudioAvailable={state.config?.demo_call_recording_available === true}
+        />
       </div>
       <div className="col-span-12 md:col-span-4 xl:col-span-6 min-h-0 ops-scroll overflow-y-auto flex flex-col gap-3 pr-0.5">
         <KippsContactCard order={order} event={latestCrm} />

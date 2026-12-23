@@ -2,6 +2,7 @@
 
 from collections import defaultdict
 import json
+from pathlib import Path
 from typing import Any
 
 from sqlmodel import Session, func, select
@@ -25,6 +26,8 @@ from app.services.risk_engine import (
     get_region_for_prefix,
     normalize_phone,
 )
+
+DEMO_CALL_WAV = Path(__file__).resolve().parents[1] / "static" / "demo_call.wav"
 
 ACTIVE_ORDER_STATUSES = {
     "HOLD_PENDING_VERIFY",
@@ -220,6 +223,8 @@ def build_dashboard_state(session: Session) -> dict[str, Any]:
             "demo_wait_seconds": settings.DEMO_WAIT_SECONDS,
             "kipps_inbox_url": settings.KIPPS_INBOX_URL,
             "public_base_url": settings.PUBLIC_BASE_URL,
+            # Simulated calls point at /dashboard/demo-audio.wav; only offer a player when a real clip is bundled.
+            "demo_call_recording_available": DEMO_CALL_WAV.exists(),
             "followup_cadence_seconds": {
                 "reminder": settings.FOLLOWUP_REMINDER_SECONDS,
                 "voice": settings.FOLLOWUP_VOICE_SECONDS,

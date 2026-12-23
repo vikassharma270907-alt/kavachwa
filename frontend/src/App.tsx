@@ -56,6 +56,9 @@ function initialTab(): TabKey {
   return tab === 'journey' || tab === 'analytics' ? tab : 'control-tower';
 }
 
+/** ?present hides toasts so screen recordings stay clean. */
+const PRESENT_MODE = new URLSearchParams(window.location.search).has('present');
+
 /** Optional ?pace= query value (0–10) to slow the scripted demo down for recordings. */
 function demoPaceParam(): string | null {
   const raw = new URLSearchParams(window.location.search).get('pace');
@@ -121,7 +124,7 @@ export default function App() {
   }, [refreshState]);
 
   const finishDemo = useCallback(
-    (snapshot: DashboardState | null) => {
+    (snapshot: DashboardState | null, sceneCount: number) => {
       setDemoRunning(false);
       setSceneProgress(null);
       if (demoTimerRef.current) {
@@ -129,11 +132,10 @@ export default function App() {
         demoTimerRef.current = null;
       }
       const compliance = snapshot?.compliance;
+      const label = sceneCount === 1 ? 'Scene complete.' : 'Demo complete.';
       showToast(
         'success',
-        compliance
-          ? `Demo complete. ${compliance.met} of ${compliance.total} submission checks met.`
-          : 'Demo complete.',
+        compliance ? `${label} ${compliance.met} of ${compliance.total} submission checks met.` : label,
       );
     },
     [showToast],
@@ -186,7 +188,7 @@ export default function App() {
         if (focus && followLiveRef.current) setSelectedOrderId(focus);
       }
       if (event.type === 'full_demo_complete') {
-        finishDemo(snapshot);
+        finishDemo(snapshot, Array.isArray(event.scenes) ? event.scenes.length : 0);
       }
     };
 
@@ -310,7 +312,10 @@ export default function App() {
   const crmMode = state.config?.kipps_crm_mode === 'live' ? 'live' : 'mock';
 
   return (
-    <div className="h-screen w-screen overflow-hidden bg-[#0B1120] text-[#F8FAFC] flex flex-col">
+    <div
+      className="h-screen w-screen overflow-hidden bg-[#0B1120] text-[#F8FAFC] flex flex-col"
+      data-demo-running={demoRunning ? 'true' : 'false'}
+    >
       <header className="shrink-0 h-14 px-4 border-b border-borderSubtle bg-[#0D1424] flex items-center justify-between gap-4">
         <div className="flex items-center gap-3 min-w-0">
           <div className="h-8 w-8 rounded-lg border border-[#10B981]/35 bg-[#10B981]/12 flex items-center justify-center text-[#10B981] shrink-0">
@@ -356,7 +361,7 @@ export default function App() {
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
-          {demoRunning && (
+          {demoRunning && !PRESENT_MODE && (
             <div
               role="status"
               className="hidden lg:inline-flex items-center gap-1.5 rounded-full border border-[#10B981]/30 bg-[#10B981]/10 px-2.5 py-1 text-[11px] font-medium text-[#6EE7B7] tabular-nums"
@@ -426,6 +431,7 @@ export default function App() {
                     ndrEvents={state.ndr_events}
                     auditLogs={state.audit_logs}
                     kippsInboxUrl={kippsInboxUrl}
+                    demoAudioAvailable={state.config?.demo_call_recording_available === true}
                     onResolveEscalation={handleResolveEscalation}
                     onDownloadEvidence={handleDownloadEvidence}
                   />
@@ -464,7 +470,7 @@ export default function App() {
         )}
       </main>
 
-      {toast && (
+      {toast && !PRESENT_MODE && (
         <div
           key={toast.id}
           role="status"

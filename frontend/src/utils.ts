@@ -282,6 +282,16 @@ export const FOLLOWUP_LABELS: Record<string, string> = {
   ESCALATION_SLA: 'Escalation SLA check',
 };
 
+/**
+ * Simulated Voice AI calls point at the backend's demo-audio endpoint. Only show a
+ * player for them when a real recording is bundled; live Kipps recordings always play.
+ */
+export function playableRecordingUrl(url: string | null | undefined, demoAudioAvailable: boolean): string | null {
+  if (!url) return null;
+  if (url.includes('/dashboard/demo-audio.wav') && !demoAudioAvailable) return null;
+  return url;
+}
+
 export function parseIso(iso?: string | null): number {
   if (!iso) return Number.NaN;
   const normalized = iso.endsWith('Z') || /[+-]\d{2}:\d{2}$/.test(iso) ? iso : `${iso}Z`;

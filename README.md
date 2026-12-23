@@ -1,154 +1,174 @@
-# KavachWA — Autonomous COD RTO Shield & Fake-NDR Rescue
+# KavachWA
 
-> **Kipps.AI New Age India Hackathon (Season 2)**  
-> **Primary Track:** **Track 02 — Support & Escalation** (confirmed 21 Dec 2026)  
-> **Secondary Synergy:** **Track 03 — Growth** (COD → Prepaid UPI conversion & D2C unit economics)  
-> **Demo Video:** [`demo_pipeline/FINAL_DEMO_VIDEO.mp4`](demo_pipeline/FINAL_DEMO_VIDEO.mp4) *(target ~3:00–3:20 · limit 5:00)*
+**A WhatsApp agent on Kipps.AI that stops risky cash-on-delivery (COD) orders before they
+ship, and fights fake delivery failures after.**
 
-**KavachWA** stops India's ₹695-per-parcel Cash-on-Delivery (COD) Return-to-Origin (RTO) bleed using **guardrailed deterministic backend rules** paired with **Kipps.AI WhatsApp Flow, bilingual EN/HI/Hinglish WhatsApp AI, Vision AI screenshot inspection, Voice AI fallback, and Inbox Human Escalation**.
+Kipps.AI hackathon, Season 2 ("Build for New Age India"), Track 02 support and escalation,
+with Track 03 growth synergy. Built by Vikas Sharma.
 
----
+* Demo video (4:14): YouTube link _added after upload_. Captions: `demo_pipeline/FINAL_DEMO_VIDEO.srt`
+* Blueprint with research, architecture and economics: [docs/BLUEPRINT.md](docs/BLUEPRINT.md)
+* Build prompt for another coding agent: [docs/MASTER_PROMPT.md](docs/MASTER_PROMPT.md)
 
-## 4-Tier Guardrailed Architecture
+![Buyer journey: the buyer's WhatsApp, Kipps contact with tags and fields, stage changes and follow-ups](docs/screenshots/buyer-journey.png)
+
+## The problem
+
+In India, COD is 50–75% of D2C orders and 25–40% of COD parcels come back, against under
+2.5% for prepaid. Each return costs about ₹215 in freight and packing. Couriers also mark
+"customer not available" without visiting; the odds of a return climb from about 20% after
+the first failed attempt to about 89% after the third. (Vendor-reported figures; sources and
+caveats in the blueprint.)
+
+## What KavachWA does
+
+1. **Scores** each order and holds risky COD orders before dispatch.
+2. **Verifies** them on WhatsApp with a Meta utility template, and collects the landmark from
+   a text or a Hinglish voice note.
+3. **Converts** willing buyers to prepaid with a capped ₹75 UPI discount, confirmed by a
+   signed Razorpay webhook.
+4. **Follows up** when the buyer goes quiet: WhatsApp reminder, then a Kipps Voice AI call,
+   then a human. Pending follow-ups stop the moment the buyer answers.
+5. **Rescues** failed deliveries: out-for-delivery ping, NDR message, call-log screenshot
+   checked by Vision AI, dispute with proof, non-Sunday reattempt.
+6. **Hands off** to a person with priority, SLA and a structured brief when it should stop.
+
+Every step updates the buyer's **Kipps contact**: stage tag, risk and flag tags, and 12
+`kavach_*` custom fields.
+
+## Submission checklist
+
+| Every submission must show | Where it happens | How to see it |
+|---|---|---|
+| Contact created or updated in Kipps with tags or custom fields | `backend/app/services/kipps_crm.py` (Contacts API upsert on every stage change) | Buyer journey tab → Kipps contact card |
+| At least 1 AI action | Kipps AI agent tools in `backend/app/routers/agent_tools.py`: collect landmark, qualify, quote UPI price, route replies | Decision trail; AI bubbles in the phone view |
+| At least 2 automated follow-ups | `backend/app/services/followups.py`: reminder, voice call, hold expiry, NDR nudge, feedback, SLA | Automated follow-ups panel |
+| A stage change on the contact | `backend/app/services/lifecycle.py`: 11 stages, every transition recorded | Stage changes panel |
+| Bonus: voice fallback | `VOICE_FALLBACK` follow-up + `/api/v1/webhooks/kipps-voice-complete` | Voice AI bubbles; compliance strip |
+
+The compliance strip at the top of the dashboard is computed from the database
+(`GET /api/v1/dashboard/compliance`); the scripted demo ends at 5 of 5.
+
+## Run it locally
+
+Requirements: Python 3.12, Node 20+.
+
+```powershell
+# backend
+cd backend
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000
+
+# frontend (second terminal)
+cd frontend
+npm install
+npm run dev        # http://127.0.0.1:5173
+```
+
+Open the dashboard and click **Run full demo (5 scenes)**. Scenes stream in over SSE:
+
+1. **COD shield**: ₹1,899 order to a high-return Lucknow pincode, Hinglish voice note,
+   landmark saved, UPI link, signed payment webhook, prepaid.
+2. **Silent buyer**: reminder, Voice AI call, confirmation on the call, follow-ups cancelled.
+3. **Fake-NDR rescue**: out-for-delivery ping, second failed attempt, call-log screenshot,
+   dispute with proof, P1 escalation with a handoff brief.
+4. **Human review and delivery**: the specialist approves, the parcel is delivered, ₹215 realized.
+5. **Guardrails**: duplicate COD, STOP, dispute without proof blocked and escalated.
+
+Tabs: **Control tower** (KPIs, decision trail, handoff queue, single-step simulators),
+**Buyer journey** (the buyer's WhatsApp, Kipps contact, stage changes, follow-ups and
+decisions for one order; it follows the running scene), **Analytics and ROI**.
+
+URL options: `?tab=journey`, `?pace=2` (slower scripted demo), `?present` (no toasts, for recordings).
+
+![Control tower: KPIs, live decision trail and human handoff queue](docs/screenshots/control-tower.png)
+
+![Analytics: realized and expected savings, pincode risk, courier scorecard, ROI model](docs/screenshots/analytics.png)
+
+## Tests
+
+```powershell
+cd backend
+.\.venv\Scripts\python.exe -m pytest -q          # 45 tests: CRM sync, follow-ups, escalation, guardrails, e2e
+cd ..
+py -3.12 -m unittest discover -q                 # 87 legacy tests (Callback Desk archive)
+cd frontend
+npm run build                                    # type-check and production build
+```
+
+## Connect a real Kipps workspace
+
+1. Copy `.env.example` to `backend/.env`. With the defaults nothing leaves the machine.
+2. Provision the custom fields and tags (zero credits; needs `KIPPS_API_KEY`):
+   ```powershell
+   .\tools\Invoke-KippsSetup.ps1           # dry run: checks credentials and lists what is missing
+   .\tools\Invoke-KippsSetup.ps1 -Apply    # creates 12 kavach_* fields and 23 tags
+   ```
+   The script decrypts the key from `.env.kipps.xml` (Windows DPAPI) into the process only.
+3. In Kipps: create the WhatsApp templates from `kipps_config/whatsapp_templates.json`, the
+   AI agent API functions from `kipps_config/kipps_api_functions.json` (header
+   `X-KavachWA-Secret: <KIPPS_TOOL_SHARED_SECRET>`), and the prompts in
+   `kipps_config/system_prompt_whatsapp_ai.md` and `system_prompt_voice_ai.md`.
+4. Create workflows with an API/Webhook trigger and paste their URLs into the
+   `KIPPS_WORKFLOW_*_URL` settings. Set the Voice AI post-call webhook to
+   `<PUBLIC_BASE_URL>/api/v1/webhooks/kipps-voice-complete`.
+5. Set `KIPPS_CRM_MODE=live` and put your test phone in `KIPPS_SEND_ALLOWLIST`. Only
+   allowlisted phones receive live sends or live contact writes.
+
+## Architecture
 
 ```mermaid
 flowchart LR
-  subgraph T1["Tier 1 — Channels (Kipps.AI)"]
-    WA["WhatsApp Utility Templates\n& Interactive Flows"]
-    WAI["WhatsApp AI + Vision AI\n(EN / HI / Hinglish)"]
-    VAI["Voice AI Fallback\n(Sarvam / Deepgram)"]
-    INB["Kipps Inbox\n(Human Takeover)"]
-  end
-
-  subgraph T2["Tier 2 — Guardrail Engine (FastAPI)"]
-    RISK["Risk & Duplicate\nVelocity Scorer"]
-    TOOLS["6 Flat API Tools\n(/api/v1/tools/* · <3s)"]
-    WH["Signed Webhooks\n(Razorpay HMAC · Courier · Voice)"]
-    SIM["1-Click 6-Step\nDemo Orchestrator"]
-  end
-
-  subgraph T3["Tier 3 — State & Audit (SQLite)"]
-    DB[("kavachwa.db\norders · upi_links · ndr_events\nescalations · agent_audit_logs")]
-  end
-
-  subgraph T4["Tier 4 — Control Tower (React + SSE)"]
-    CT["Control Tower\n(KPIs · Trail · Dossier)"]
-    ROI["Analytics & ROI\n(Heatmap · Calculator)"]
-  end
-
-  WA --> TOOLS
-  WAI --> TOOLS
-  VAI --> WH
-  TOOLS --> RISK --> DB
-  WH --> DB
-  SIM --> DB
-  DB -->|Live SSE| CT
-  DB -->|Live SSE| ROI
-  TOOLS -.->|Smart Escalation| INB
+  P[Shopify, Razorpay, Shiprocket webhooks] --> B[KavachWA backend<br/>FastAPI + SQLite]
+  B -->|workflow triggers| K[Kipps WhatsApp AI agent, Flows, Voice AI]
+  K -->|API tool calls, post-call webhook| B
+  B -->|Contacts API: tags, custom fields| C[Kipps Contacts and Inbox]
+  B -->|SSE| U[React control tower]
 ```
 
----
+Details, data model, follow-up schedule and escalation rules: [docs/BLUEPRINT.md](docs/BLUEPRINT.md).
 
-## 6-Step Autonomous Workflow + 4 Phase 3 Upgrades
+## Guardrails in code
 
-1. **High-Risk COD Screening** — Deterministic risk scoring flags Tier-3 high-RTO pincodes (`+30`), incomplete addresses (`+25`), high-value COD (`₹1,899` `+20` → **`75/100 HIGH`**), and repeat-RTO phones (`+25`), placing orders on `HOLD_PENDING_VERIFY`.
-2. **Hinglish Address Read-Back** — Meta Utility template `kavachwa_cod_verify_v1` triggers WhatsApp AI to capture missing landmarks (text or voice notes) and confirm the enriched address before dispatch.
-3. **Margin-Protected UPI Conversion** — Offers an instant **₹75 discount** strictly on orders `>= ₹999` (never exceeding the `₹215` direct RTO freight loss). Raw-body **HMAC-SHA256** verification on Razorpay `payment_link.paid` converts the order to `PREPAID_CONVERTED`.
-4. **Proactive Delivery Ping & Fake-NDR Rescue** — Morning `kavachwa_ofd_ping_v1` confirms buyer availability. On Courier Attempt-2 `CUSTOMER_NOT_AVAILABLE`, buyers can dispute `"Nobody Came"` and upload a **call-log screenshot** inspected by **Kipps Vision AI**. Sunday reattempts auto-shift to **Monday**.
-5. **Voice AI Fallback (2-Min Unresponsive)** — Outbound Hinglish Voice AI call via Sarvam/Deepgram with mid-call WhatsApp UPI link dispatch and `POST /api/v1/webhooks/kipps/voice-complete` recording playback inside the Control Tower.
-6. **Mandatory Smart Escalation** — Attempt-2 fake-NDR disputes or post-dispatch pincode changes automatically invoke `escalate_to_ops` + Kipps **Assign to Human Agent**, surfacing a full dossier (Vision proof, dispute ticket ID, audio player, Kipps Inbox link).
+* No courier dispute without media proof (call-log or SMS screenshot, voice note, call recording).
+* No pincode change after dispatch; it goes to a human.
+* UPI discount capped at ₹150, below the ₹215 cost of a return. Templates stay in Meta's utility category.
+* STOP opts the buyer out of every message and call.
+* Duplicate COD orders within 24 hours are held and flagged.
+* Razorpay webhooks are HMAC-verified and applied once per event id.
+* Live sends and CRM writes only reach allowlisted phones. PII is masked in evidence packs.
 
-### Phase 3 Upgrade Features
-- **Duplicate & Prank COD Velocity Detector** — Flags a second COD order from the same phone or normalized address within 24 hours (`+30` risk score) before warehouse dispatch.
-- **Proactive Out-for-Delivery Ping** — Sends `kavachwa_ofd_ping_v1` with quick-reply buttons (`"I'm Available"` / `"Reschedule Tomorrow"`).
-- **Analytics & ROI Tab** — Live pincode risk heatmap plus an interactive merchant ROI calculator anchored to the 60-day D2C benchmark.
-- **One-Click Full 6-Step Demo Orchestrator** — `POST /api/v1/dashboard/simulate/full-demo` runs the complete end-to-end story over live SSE with synthesized playable audio (`/api/v1/dashboard/demo-audio.wav`).
+## Honest status
 
----
+* The Kipps workspace fields and tags are real (created on 23 Dec 2026 through the Contacts API).
+* WhatsApp sends from the hackathon number fail with Meta error 131037 until the display name
+  is approved, so the demo runs with `KIPPS_CRM_MODE=mock`: contact upserts are recorded with
+  the exact payload the Contacts API receives.
+* Razorpay and Shiprocket run in mock mode by default. Vision AI and voice-note transcription
+  are Kipps features; the simulator supplies their outputs and calls the same tool code.
+* Savings are split into realized (₹215 on a pre-dispatch cancel or a delivery after an NDR
+  rescue) and expected (UPI conversions at ₹215 × the tier's return risk minus 2.5%).
 
-## Verified Unit Economics & ROI
+## Repository layout
 
-Modeled for a **10,000 orders/month** Indian D2C brand (65% COD share = 6,500 COD orders/mo, ₹1,500 AOV, 12 pp RTO reduction from 30% → 18%):
+| Path | Contents |
+|---|---|
+| `backend/` | FastAPI app, services, tests |
+| `frontend/` | React + Vite + Tailwind control tower |
+| `kipps_config/` | WhatsApp templates, AI agent API functions, system prompts |
+| `tools/` | Kipps workspace setup script |
+| `demo_pipeline/` | narration, screen recording, deck and video build (see below) |
+| `docs/` | blueprint and master prompt |
+| `legacy_callback_desk_README.md` and root `*.py` | earlier Callback Desk prototype kept for its tests |
 
-| Metric | Value | Notes |
-| --- | ---: | --- |
-| **Direct RTO Loss (Freight + Packaging)** | **₹215 / parcel** | Reverse logistics, double handling, repacking |
-| **CAC-Adjusted RTO Loss** | **₹695 / parcel** | Direct ₹215 + wasted acquisition & margin drag |
-| **Prepaid UPI Discount Cap** | **₹75 / order** | Strictly gated to orders `>= ₹999` (`< ₹215` guardrail) |
-| **Meta Utility Template Rate (India)** | **₹0.115 / msg** | vs `₹0.8631 / msg` Marketing (**86.7% cheaper**) |
-| **Blended Verification Cost** | **₹0.73 / verification** | Utility templates + AI turns (**95% cheaper** than `₹15` manual calls) |
-| **Net Monthly Direct Cash Surplus** | **₹1.53L / mo** | Cash uplift vs manual calling baseline |
-| **Net Monthly CAC-Adjusted Uplift** | **₹4.30L / mo** | Full P&L impact at 10k orders/mo |
-| **60-Day D2C Benchmark (Delhi NCR Footwear)** | **34.2% → 19.1% RTO** | Prepaid share lifted **26% → 44%** |
+## How the demo video was made
 
-### Kipps Credit Survival Plan
-- Zero-credit verification via `GET https://api.kipps.ai/tenant/credential-test/`
-- All automated tests, local demos, and screenshots run in **safe mock mode** (`RAZORPAY_MOCK_MODE=true`, `MOCK_COURIER_MODE=true`)
-- **Reserved Balance:** **≥435 / 1,000 Kipps credits** protected for live judge verification
+`demo_pipeline/` builds the video from source:
 
----
-
-## Kipps.AI Dashboard Setup
-
-All ready-to-import prompts, templates, and function schemas live in [`kipps_config/`](kipps_config/):
-
-1. **WhatsApp AI Agent Prompt:** Paste [`kipps_config/system_prompt_whatsapp_ai.md`](kipps_config/system_prompt_whatsapp_ai.md).
-2. **Voice AI Fallback Prompt & Tuning:** Paste [`kipps_config/system_prompt_voice_ai.md`](kipps_config/system_prompt_voice_ai.md) (`Min Endpointing: 0.5s`, `Interrupt Min Words: 2`, `Silence Prompt: 8s`, `Max Duration: 90s`).
-3. **Meta UTILITY Templates:** Submit all 4 templates from [`kipps_config/whatsapp_templates.json`](kipps_config/whatsapp_templates.json):
-   - `kavachwa_cod_verify_v1`
-   - `kavachwa_ofd_ping_v1`
-   - `kavachwa_ndr_rescue_v1`
-   - `kavachwa_upi_confirmed_v1`
-4. **API Functions:** Register the **6 custom functions** (`${PUBLIC_BASE_URL}/api/v1/tools/*`, `<3s` timeout, flat `ok: bool` response) and **3 built-in functions** (`Assign to Human Agent`, `Tag Contact`, `Send WhatsApp Notification`) from [`kipps_config/kipps_api_functions.json`](kipps_config/kipps_api_functions.json).
-5. **Environment:** Copy [`.env.example`](.env.example) to `.env` and fill real keys only when switching out of mock mode.
-
----
-
-## Local Run Instructions
-
-### 1. Backend (FastAPI + SQLite + SSE)
-```powershell
-py -3.12 -m venv backend\.venv
-backend\.venv\Scripts\python.exe -m pip install -r backend\requirements.txt
-cd backend
-.\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000
-```
-
-### 2. Frontend (React + Vite Control Tower)
-```powershell
-cd frontend
-npm install
-npm run dev -- --host 127.0.0.1 --port 5173
-```
-Open `http://127.0.0.1:5173/` and click **Run Full 6-Step Demo** to watch all 4 Control Tower zones update live over SSE.
-
-### Phase 4 Winner-Inspired Production Upgrades (Guardrails & HITL)
-- **Machine-Enforced Evidence Gate** (*inspired by DataHub Project Blackbox Grand Prize*) — `backend/app/services/guardrails.py` blocks unsubstantiated fake-attempt courier disputes lacking verifiable call-log/SMS screenshot or voice proof (`MISSING_VERIFIABLE_PROOF`, `EVIDENCE_GATE_BLOCKED`).
-- **Tamper-Evident SHA-256 Dispute Evidence Pack (DPDP-Masked)** — `GET /api/v1/dashboard/evidence-pack/{order_id}?masked=true` exports a canonical SHA-256 checksummed JSON bundle formatted for courier disputes with India DPDP Act phone/address masking (`+9198****4200`), downloadable in 1 click from the Escalation Dossier.
-- **Human-in-the-Loop Escalation Resolution** (*inspired by Microsoft Agent Academy & Kipps Floris AI*) — `POST /api/v1/dashboard/escalations/{escalation_id}/resolve` closes the Track 02 loop directly inside `EscalationDossier` (`Approve & Resolve` → updates order state & broadcasts live SSE audit log).
-- **Live Guardrails Telemetry & Hardened Webhooks/CORS** — `GET /api/v1/dashboard/guardrails`, strict JSON validation on Razorpay webhooks (clean HTTP `400` on malformed payloads), explicit `full_demo_complete` SSE emission, and env-configurable `ALLOWED_ORIGINS` CORS (no wildcard credentials).
-
-### 3. Automated Tests
-```powershell
-# Backend E2E + Phase 4 Guardrail test suite (13 tests, isolated temp SQLite, zero live Kipps calls)
-backend\.venv\Scripts\python.exe -m pytest -v backend/tests/test_e2e_workflows.py backend/tests/test_production_guardrails.py
-
-# Legacy root Callback Desk test suite (87 tests)
-py -3.12 -m unittest discover -v
-```
-
-### 4. Demo Video Pipeline (`demo_pipeline/`)
-```powershell
-py -3.12 -m venv demo_pipeline\.venv
-demo_pipeline\.venv\Scripts\python.exe -m pip install python-pptx pywin32 pillow httpx
-demo_pipeline\.venv\Scripts\python.exe demo_pipeline\generate_voice.py
-demo_pipeline\.venv\Scripts\python.exe demo_pipeline\generate_deck.py
-demo_pipeline\.venv\Scripts\python.exe demo_pipeline\render_video.py
-```
-Outputs `demo_pipeline/demo_deck.pptx` and `demo_pipeline/FINAL_DEMO_VIDEO.mp4` (1920×1080, 30fps, H.264/AAC).
-
----
-
-## Legacy Callback Desk Archive
-
-The earlier Track 02 single-process Callback Desk documentation (including `auto_support.py`, `operations.py`, `voice_bridge.py`, and the `KV-VOICE-02` rehearsal) is preserved verbatim at [`docs/legacy_callback_desk_README.md`](docs/legacy_callback_desk_README.md). Audit findings and the Blueprint gap matrix are tracked in [`CONTINUATION_STATE.md`](CONTINUATION_STATE.md).
+1. `generate_voice.py`: narration from `demo_script.json` in the author's cloned voice
+   (local Voicebox, LuxTTS engine), loudness-normalized and checked with local Whisper.
+2. `record_clips.mjs`: Playwright records the running dashboard while each scene plays, at a
+   pace matched to its narration.
+3. `build_deck.py`: python-pptx builds the slides; `render_video.py` adds narration, SVG icons,
+   the recordings and voice-cued animations through PowerPoint, then exports the MP4.

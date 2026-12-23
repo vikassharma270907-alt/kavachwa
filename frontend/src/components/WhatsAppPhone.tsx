@@ -11,11 +11,13 @@ import {
 } from 'lucide-react';
 import { resolveApiUrl } from '../api';
 import type { ConversationMessageRecord, OrderRecord } from '../types';
-import { formatTime, parseObject } from '../utils';
+import { formatTime, parseObject, playableRecordingUrl } from '../utils';
 
 interface WhatsAppPhoneProps {
   order: OrderRecord | null;
   messages: ConversationMessageRecord[];
+  /** Whether simulated calls have a bundled recording to play. */
+  demoAudioAvailable?: boolean;
 }
 
 // WhatsApp dark-mode palette, so the mock-up reads as the buyer's real phone.
@@ -73,7 +75,7 @@ function CallLogPreview() {
   );
 }
 
-function Bubble({ m }: { m: ConversationMessageRecord }) {
+function Bubble({ m, demoAudioAvailable }: { m: ConversationMessageRecord; demoAudioAvailable: boolean }) {
   const meta = parseObject(m.meta_json);
   const fromBuyer = m.direction === 'INBOUND' && m.sender === 'BUYER';
   const time = formatTime(m.created_at).slice(0, 5);
@@ -93,7 +95,10 @@ function Bubble({ m }: { m: ConversationMessageRecord }) {
   }
 
   if (m.kind === 'call') {
-    const recorded = typeof meta.recorded_url === 'string' ? (meta.recorded_url as string) : null;
+    const recorded = playableRecordingUrl(
+      typeof meta.recorded_url === 'string' ? (meta.recorded_url as string) : null,
+      demoAudioAvailable,
+    );
     return (
       <div className="flex justify-center">
         <div className="w-[86%] rounded-lg px-3 py-2 text-[11.5px]" style={{ background: WA.notice, color: WA.text }}>
@@ -218,19 +223,27 @@ function Bubble({ m }: { m: ConversationMessageRecord }) {
   );
 }
 
-export function WhatsAppPhone({ order, messages }: WhatsAppPhoneProps) {
+export function WhatsAppPhone({ order, messages, demoAudioAvailable = false }: WhatsAppPhoneProps) {
   const scrollRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     const el = scrollRef.current;
     if (!el) return;
     const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    el.scrollTo({ top: el.scrollHeight, behavior: reduce ? 'auto' : 'smooth' });
+    const toBottom = () => el.scrollTo({ top: el.scrollHeight, behavior: reduce ? 'auto' : 'smooth' });
+    // Scroll after layout, then once more for bubbles whose height settles late.
+    const frame = window.requestAnimationFrame(toBottom);
+    const late = window.setTimeout(toBottom, 260);
+    return () => {
+      window.cancelAnimationFrame(frame);
+      window.clearTimeout(late);
+    };
   }, [messages.length, order?.id]);
 
   return (
     <section
       aria-label="Buyer WhatsApp conversation"
+      data-shot="phone"
       className="h-full min-h-0 flex justify-center"
     >
       <div className="h-full min-h-0 w-full max-w-[390px] rounded-[28px] border border-[#2A3942] bg-[#111B21] p-2 flex flex-col">
@@ -263,7 +276,7 @@ export function WhatsAppPhone({ order, messages }: WhatsAppPhoneProps) {
           ) : (
             messages.map((m) => (
               <div key={m.id} className="bubble-enter">
-                <Bubble m={m} />
+                <Bubble m={m} demoAudioAvailable={demoAudioAvailable} />
               </div>
             ))
           )}

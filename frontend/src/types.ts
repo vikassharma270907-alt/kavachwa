@@ -235,6 +235,7 @@ export interface DashboardConfig {
   upi_discount_inr?: number;
   upi_min_order_inr?: number;
   demo_wait_seconds?: number;
+  demo_call_recording_available?: boolean;
   followup_cadence_seconds?: { reminder: number; voice: number; expiry: number };
   [key: string]: unknown;
 }

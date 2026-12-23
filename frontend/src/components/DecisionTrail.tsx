@@ -42,7 +42,7 @@ export function DecisionTrail({ logs }: DecisionTrailProps) {
   };
 
   return (
-    <section className="rounded-xl border border-borderSubtle bg-[#111827] flex flex-col min-h-0 h-full overflow-hidden">
+    <section data-shot="trail" className="rounded-xl border border-borderSubtle bg-[#111827] flex flex-col min-h-0 h-full overflow-hidden">
       {/* Header + Filter Chips */}
       <div className="px-3.5 py-2.5 border-b border-borderSubtle flex flex-col gap-2 shrink-0">
         <div className="flex items-center justify-between gap-2">

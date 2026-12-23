@@ -14,13 +14,22 @@ import {
 } from 'lucide-react';
 import { resolveApiUrl } from '../api';
 import type { AuditLogRecord, EscalationRecord, HandoffBrief, NdrEventRecord } from '../types';
-import { extractVoiceTranscript, formatCountdown, formatTime, parseJsonSafe, parseObject } from '../utils';
+import {
+  extractVoiceTranscript,
+  formatCountdown,
+  formatTime,
+  parseJsonSafe,
+  parseObject,
+  playableRecordingUrl,
+} from '../utils';
 
 interface EscalationDossierProps {
   escalations: EscalationRecord[];
   ndrEvents: NdrEventRecord[];
   auditLogs: AuditLogRecord[];
   kippsInboxUrl: string;
+  /** Whether simulated calls have a bundled recording to play. */
+  demoAudioAvailable?: boolean;
   onResolveEscalation?: (escalationId: number, action: string) => void;
   onDownloadEvidence?: (orderId: string) => void;
 }
@@ -45,6 +54,7 @@ export function EscalationDossier({
   ndrEvents,
   auditLogs,
   kippsInboxUrl,
+  demoAudioAvailable = false,
   onResolveEscalation,
   onDownloadEvidence,
 }: EscalationDossierProps) {
@@ -58,7 +68,7 @@ export function EscalationDossier({
   const openCount = ordered.filter((e) => e.status === 'OPEN').length;
 
   return (
-    <aside className="rounded-xl border border-borderSubtle bg-[#111827] flex flex-col min-h-0 h-full overflow-hidden">
+    <aside data-shot="handoff" className="rounded-xl border border-borderSubtle bg-[#111827] flex flex-col min-h-0 h-full overflow-hidden">
       <div className="px-3.5 py-2.5 border-b border-borderSubtle flex items-center justify-between shrink-0">
         <div className="flex items-center gap-2">
           <AlertOctagon className="h-4 w-4 text-[#F43F5E]" />
@@ -85,7 +95,8 @@ export function EscalationDossier({
               .filter((l) => l.channel === 'VOICE_AI' && l.order_id === esc.order_id && l.step_name === 'VOICE_CALL_COMPLETED')
               .sort((a, b) => b.id - a.id)[0];
             const transcript = voiceLog ? extractVoiceTranscript(parseJsonSafe(voiceLog.payload_json)) : null;
-            const audioUrl = esc.voice_recording_url ? resolveApiUrl(esc.voice_recording_url) : null;
+            const recording = playableRecordingUrl(esc.voice_recording_url, demoAudioAvailable);
+            const audioUrl = recording ? resolveApiUrl(recording) : null;
             const isOpen = esc.status === 'OPEN';
             const priority = esc.priority || brief.priority || 'P2';
             const sla = esc.sla_due_at ? formatCountdown(esc.sla_due_at, now) : '';

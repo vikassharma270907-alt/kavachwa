@@ -1,0 +1,211 @@
+1
+00:00:00,502 --> 00:00:01,705
+Hi, I am Vikas.
+
+2
+00:00:01,705 --> 00:00:10,124
+This is KavachWA, a WhatsApp agent on Kipps.AI that stops risky cash-on-delivery orders before they ship,
+
+3
+00:00:10,124 --> 00:00:13,332
+and fights fake delivery failures after.
+
+4
+00:00:14,824 --> 00:00:20,306
+Cash on delivery is half to three quarters of D2C orders in India,
+
+5
+00:00:20,306 --> 00:00:24,376
+and a quarter to forty percent of them come back.
+
+6
+00:00:24,376 --> 00:00:26,785
+Each return burns about ₹215.
+
+7
+00:00:26,785 --> 00:00:33,264
+Fake 'customer not available' reports make it worse with every failed attempt.
+
+8
+00:00:34,716 --> 00:00:42,377
+Kavach runs one loop: score the order, hold the risky ones, verify on WhatsApp, collect a landmark,
+
+9
+00:00:42,377 --> 00:00:50,193
+offer a capped UPI discount, follow up, rescue failed deliveries with proof, and hand off to a human.
+
+10
+00:00:51,645 --> 00:00:54,804
+Every item on the Kipps checklist is live.
+
+11
+00:00:54,804 --> 00:00:59,616
+Each buyer is a Kipps contact with stage tags and custom fields.
+
+12
+00:00:59,616 --> 00:01:02,699
+The agent collects, qualifies and quotes.
+
+13
+00:01:02,699 --> 00:01:07,061
+Follow-ups fire on timers, every stage change is recorded,
+
+14
+00:01:07,061 --> 00:01:10,896
+and the voice agent calls when WhatsApp goes quiet.
+
+15
+00:01:12,435 --> 00:01:17,636
+Here's a ₹1,899 COD order to a high-return Lucknow pincode.
+
+16
+00:01:17,636 --> 00:01:20,987
+It scores 75, so the shipment is held.
+
+17
+00:01:20,987 --> 00:01:24,954
+The buyer replies with a Hinglish voice note.
+
+18
+00:01:24,954 --> 00:01:31,654
+The agent saves the landmark, confirms the order and offers ₹75 off for UPI.
+
+19
+00:01:31,654 --> 00:01:36,238
+Razorpay confirms the payment with a signed webhook,
+
+20
+00:01:36,238 --> 00:01:41,440
+the order turns prepaid, and the Kipps contact moves stage.
+
+21
+00:01:43,594 --> 00:01:45,342
+This buyer never replies.
+
+22
+00:01:45,342 --> 00:01:50,095
+The scheduler sends a WhatsApp reminder, then the voice agent calls.
+
+23
+00:01:50,095 --> 00:01:55,129
+The buyer confirms on the call, the post-call webhook updates the order,
+
+24
+00:01:55,129 --> 00:02:00,581
+and every pending follow-up is cancelled, so nobody is chased after answering.
+
+25
+00:02:02,701 --> 00:02:08,512
+Out for delivery, the delivery partner marks a second failed attempt.
+
+26
+00:02:08,512 --> 00:02:13,480
+The buyer says nobody came and sends a call-log screenshot.
+
+27
+00:02:13,480 --> 00:02:15,501
+Vision AI finds no call,
+
+28
+00:02:15,501 --> 00:02:21,480
+so the agent files a dispute with proof and books a weekday re-attempt.
+
+29
+00:02:21,480 --> 00:02:26,617
+A repeat failure also opens a P1 ticket with a handoff brief.
+
+30
+00:02:26,617 --> 00:02:32,427
+A specialist approves it, the parcel is delivered, and ₹215 is saved.
+
+31
+00:02:34,810 --> 00:02:40,317
+The control tower logs every decision with its reason and the money at stake.
+
+32
+00:02:40,317 --> 00:02:44,322
+Each escalation carries what the automation already did,
+
+33
+00:02:44,322 --> 00:02:47,970
+the evidence, an SLA and one recommended next step.
+
+34
+00:02:50,353 --> 00:02:53,680
+Guardrails live in code, not in the prompt.
+
+35
+00:02:53,680 --> 00:02:56,080
+No dispute without media proof.
+
+36
+00:02:56,080 --> 00:02:58,556
+Duplicate COD orders are caught.
+
+37
+00:02:58,556 --> 00:03:01,342
+STOP opts a buyer out of everything.
+
+38
+00:03:01,342 --> 00:03:04,825
+Pincode changes after dispatch go to a human,
+
+39
+00:03:04,825 --> 00:03:08,694
+and the discount stays below the cost of a return.
+
+40
+00:03:10,219 --> 00:03:19,498
+It runs against a real Kipps workspace: a setup script created 12 custom fields and 23 tags through the Contacts API.
+
+41
+00:03:19,498 --> 00:03:24,574
+Real WhatsApp sends are waiting on Meta's display-name approval,
+
+42
+00:03:24,574 --> 00:03:28,064
+so the demo runs the same code in mock mode.
+
+43
+00:03:29,517 --> 00:03:32,984
+Each verification costs about 73 paise.
+
+44
+00:03:32,984 --> 00:03:41,872
+At 10,000 orders a month, cutting COD returns by 12 points is worth about ₹1.5 lakh a month in cash,
+
+45
+00:03:41,872 --> 00:03:44,894
+or ₹4 lakh after acquisition cost.
+
+46
+00:03:44,894 --> 00:03:49,250
+It's a model, and every assumption is adjustable.
+
+47
+00:03:50,743 --> 00:03:57,190
+Under the hood: a Python backend, a React control tower, and Kipps for the WhatsApp agent,
+
+48
+00:03:57,190 --> 00:04:01,202
+flows, voice and contacts, with Razorpay and Shiprocket.
+
+49
+00:04:01,202 --> 00:04:04,426
+Forty-five automated tests cover these flows.
+
+50
+00:04:05,916 --> 00:04:07,223
+That is KavachWA.
+
+51
+00:04:07,223 --> 00:04:10,375
+It decides, acts, and knows when to stop.
+
+52
+00:04:10,375 --> 00:04:12,067
+The code is on GitHub.
+
+53
+00:04:12,067 --> 00:04:13,605
+Thanks for watching.
