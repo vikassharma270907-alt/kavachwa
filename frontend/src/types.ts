@@ -227,6 +227,52 @@ export interface CourierScoreRow {
   fake_disputed: number;
 }
 
+export interface HoldoutGroupStats {
+  total: number;
+  returned_rto: number;
+  delivered: number;
+  rto_rate: number;
+}
+
+export interface HoldoutResponse {
+  holdout_pct: number;
+  min_sample_per_group: number;
+  control: HoldoutGroupStats;
+  treatment: HoldoutGroupStats;
+  lift_pp: number | null;
+  has_enough_data: boolean;
+  status: 'measured' | 'not enough data' | string;
+  note: string;
+}
+
+export interface CourierScorecardItem {
+  courier: string;
+  shipments: number;
+  fake_ndr_with_evidence: number;
+  fake_ndr_rate: number;
+  has_enough_sample: boolean;
+  alert: boolean;
+}
+
+export interface CourierScorecardResponse {
+  min_sample: number;
+  alert_threshold: number;
+  couriers: CourierScorecardItem[];
+}
+
+export interface MerchantSettings {
+  merchant_id: string;
+  upi_discount_inr: number;
+  hold_window_minutes: number;
+  sla_p1_minutes: number;
+  sla_p2_minutes: number;
+  sla_p3_minutes: number;
+  holdout_pct: number;
+  updated_at?: string | null;
+}
+
+export type MerchantSettingsUpdate = Omit<MerchantSettings, 'updated_at'>;
+
 export interface DashboardConfig {
   kipps_inbox_url?: string;
   razorpay_mock_mode?: boolean;

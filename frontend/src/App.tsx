@@ -551,6 +551,8 @@ export default function App() {
                 heatmap={state.pincode_heatmap}
                 courierScorecard={state.courier_scorecard}
                 kpis={state.kpis}
+                onAdminAuthError={promptForAdminToken}
+                onNotify={showToast}
               />
             </PanelErrorBoundary>
           </div>
