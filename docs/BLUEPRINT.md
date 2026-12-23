@@ -110,6 +110,7 @@ flowchart LR
 | `backend/app/services/escalation.py` | priority rules, SLA, handoff brief, per-category default resolution |
 | `backend/app/services/intent_router.py` | reply intent and language (English, Hindi, Hinglish, Tamil, Telugu) |
 | `backend/app/services/guardrails.py` | evidence gate, pincode lock, discount cap, masking |
+| `backend/app/services/experiment.py` | deterministic holdout assignment (`order_id` SHA-256 hash), holdout lift report, courier fake-NDR scorecard, merchant settings lookup |
 | `backend/app/services/kipps_crm.py`, `kipps_client.py` | contact payloads, live/mock modes, allowlist, retries |
 | `frontend/src/` | control tower, buyer journey and analytics tabs |
 | `kipps_config/` | WhatsApp templates, API function specs, WhatsApp and voice system prompts |
@@ -150,7 +151,15 @@ Production values belong in hours; they are environment settings.
 * Evidence gate: disputes need a call-log screenshot, SMS screenshot, voice note or call
   recording plus a summary of 12+ characters. A typed statement alone is escalated.
 * Pincode lock after dispatch; post-dispatch changes go to a human.
-* UPI discount capped at ₹150, below the ₹215 cost of a return (offered at ₹75).
+* UPI discount capped at ₹150, below the ₹215 cost of a return (offered at ₹75 by default).
+  Per-merchant settings (`GET/PUT /api/v1/dashboard/settings`) reject values outside `0..150`
+  with HTTP 422 and clamp at offer time in `agent_tools.py`.
+* Risky COD holdout experiment (`GET /api/v1/dashboard/holdout`): deterministically assigns a
+  configurable share (default 10%) by `order_id` SHA-256 hash to no intervention. Reports
+  measured lift only when both control and treatment meet `min_sample_per_group` (10); otherwise
+  shows `"not enough data"`.
+* Courier scorecard (`GET /api/v1/dashboard/couriers`): tracks verified fake-NDR claims with
+  evidence ÷ shipments per courier and alerts only when `shipments >= 5` and rate `>= 15%`.
 * Meta templates stay in the utility category. The discount is offered in a free session
   reply, never inside a template.
 * STOP opts the buyer out of every message and call; ops alerts continue.
