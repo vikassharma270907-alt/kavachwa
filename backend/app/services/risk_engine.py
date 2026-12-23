@@ -100,6 +100,78 @@ _LANDMARK_PATTERN = re.compile(
     re.IGNORECASE,
 )
 
+STREET_OR_AREA_KEYWORDS: tuple[str, ...] = (
+    "road",
+    "rd",
+    "marg",
+    "street",
+    "st",
+    "gali",
+    "lane",
+    "avenue",
+    "ave",
+    "sector",
+    "block",
+    "phase",
+    "colony",
+    "nagar",
+    "vihar",
+    "khand",
+    "enclave",
+    "layout",
+    "extension",
+    "ext",
+    "extn",
+    "park",
+    "west",
+    "east",
+    "north",
+    "south",
+    "chowk",
+    "market",
+    "bazaar",
+    "cross",
+    "main",
+    "theru",
+    "veedhi",
+)
+
+_STREET_OR_AREA_PATTERN = re.compile(
+    r"\b(" + "|".join(re.escape(kw) for kw in STREET_OR_AREA_KEYWORDS) + r")\b",
+    re.IGNORECASE,
+)
+
+
+def analyze_address_completeness(address: str) -> dict[str, object]:
+    """Inspect an address for missing house/flat number, landmark, and street/area."""
+    raw = (address or "").strip()
+    without_pincode = re.sub(r"\b[1-9]\d{5}\b", " ", raw)
+
+    has_house_or_flat = bool(re.search(r"\d", without_pincode))
+    has_lm = has_landmark(raw)
+    has_street_or_area = bool(_STREET_OR_AREA_PATTERN.search(raw))
+
+    missing_parts: list[str] = []
+    if not has_house_or_flat:
+        missing_parts.append("house/flat number")
+    if not has_lm:
+        missing_parts.append("landmark")
+    if not has_street_or_area:
+        missing_parts.append("street/area")
+
+    prompt_hint = (
+        f"Please share your {', '.join(missing_parts)} so the courier can find you easily."
+        if missing_parts
+        else ""
+    )
+    return {
+        "has_house_or_flat": has_house_or_flat,
+        "has_landmark": has_lm,
+        "has_street_or_area": has_street_or_area,
+        "missing_parts": missing_parts,
+        "prompt_hint": prompt_hint,
+    }
+
 
 def normalize_phone(phone: str) -> str:
     """Normalize Indian phone numbers to +91XXXXXXXXXX when 10/12 digits."""
@@ -175,19 +247,23 @@ def score_cod_order(
         reasons.append(f"High-RTO Tier-2/3 pincode prefix {pin[:2]}xx (+30)")
 
     # 2. Address completeness check
+    addr_analysis = analyze_address_completeness(addr)
     missing_len = len(addr) < 22
-    missing_digit = not bool(re.search(r"\d", addr))
-    missing_landmark = not has_landmark(addr)
+    missing_digit = not addr_analysis["has_house_or_flat"]
+    missing_landmark = not addr_analysis["has_landmark"]
+    missing_street = not addr_analysis["has_street_or_area"]
     needs_landmark = missing_len or missing_digit or missing_landmark
     if needs_landmark:
         score += 25
-        detail_parts = []
-        if missing_len:
-            detail_parts.append("short")
+        detail_parts: list[str] = []
         if missing_digit:
-            detail_parts.append("no house/flat number")
+            detail_parts.append("Missing house/flat number")
         if missing_landmark:
-            detail_parts.append("no landmark")
+            detail_parts.append("Missing landmark")
+        if missing_street:
+            detail_parts.append("Missing street/area")
+        if missing_len:
+            detail_parts.append("short address")
         reasons.append(f"Incomplete address: {', '.join(detail_parts)} (+25)")
 
     # 3. Order value exposure check

@@ -30,6 +30,34 @@
       "footer": "अपडेट बंद करने के लिए STOP लिखें"
     },
     {
+      "name": "kavachwa_cod_verify_ta_v1",
+      "category": "UTILITY",
+      "language": "ta",
+      "header": { "type": "TEXT", "text": "உங்கள் ஆர்டரை உறுதிப்படுத்தவும்" },
+      "body": "வணக்கம் {{1}}, உங்கள் கேஷ் ஆன் டெலிவரி ஆர்டர் {{2}} ({{3}}, ₹{{4}}) இந்த முகவரிக்கு அனுப்பத் தயாராக உள்ளது: {{5}}. இன்று அனுப்புவதற்காக கீழே உறுதிப்படுத்தவும்.",
+      "variables": ["first_name", "order_id", "item_summary", "cod_amount_inr", "address_summary"],
+      "buttons": [
+        { "type": "QUICK_REPLY", "text": "ஆர்டரை உறுதி செய்" },
+        { "type": "QUICK_REPLY", "text": "முகவரியை திருத்து" },
+        { "type": "QUICK_REPLY", "text": "ஆர்டரை ரத்து செய்" }
+      ],
+      "footer": "அப்டேட்களை நிறுத்த STOP அனுப்பவும்"
+    },
+    {
+      "name": "kavachwa_cod_verify_te_v1",
+      "category": "UTILITY",
+      "language": "te",
+      "header": { "type": "TEXT", "text": "మీ ఆర్డర్‌ను నిర్ధారించండి" },
+      "body": "నమస్కారం {{1}}, మీ క్యాష్ ఆన్ డెలివరీ ఆర్డర్ {{2}} ({{3}}, ₹{{4}}) ఈ చిరునామాకు పంపడానికి సిద్ధంగా ఉంది: {{5}}. ఈరోజే డిస్పాచ్ కోసం దయచేసి క్రింద నిర్ధారించండి.",
+      "variables": ["first_name", "order_id", "item_summary", "cod_amount_inr", "address_summary"],
+      "buttons": [
+        { "type": "QUICK_REPLY", "text": "ఆర్డర్ నిర్ధారించు" },
+        { "type": "QUICK_REPLY", "text": "చిరునామా మార్చు" },
+        { "type": "QUICK_REPLY", "text": "ఆర్డర్ రద్దు చేయి" }
+      ],
+      "footer": "అప్‌డేట్‌లు ఆపడానికి STOP పంపండి"
+    },
+    {
       "name": "kavachwa_cod_reminder_v1",
       "category": "UTILITY",
       "language": "en",

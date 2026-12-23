@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hmac
 import json
 from typing import Any
 
@@ -128,6 +129,27 @@ async def process_order_created(payload: OrderCreatedPayload, session: Session) 
     )
 
     order = session.get(Order, payload.order_id)
+    if order is not None and order.status != "NEW":
+        log_audit(
+            session, order_id=order.id, phone=order.phone, channel="SYSTEM",
+            step_name="ORDER_CREATED_DUPLICATE_IGNORED",
+            decision_detail=(
+                f"Replayed order-created ignored; preserving status {order.status}."
+            ),
+            payload={"order_id": order.id, "existing_status": order.status},
+        )
+        return {
+            "ok": True,
+            "duplicate": True,
+            "order_id": order.id,
+            "status": order.status,
+            "crm_stage": order.crm_stage,
+            "rto_risk_score": order.rto_risk_score,
+            "rto_risk_tier": order.rto_risk_tier,
+            "reasons": json.loads(order.risk_reasons_json or "[]"),
+            "is_duplicate_24h": is_dup,
+            "awb_code": order.awb_code,
+        }
     if order is None:
         order = Order(id=payload.order_id, customer_name=payload.customer_name, phone=norm_phone,
                       item_summary=payload.item_summary, cod_amount_inr=payload.cod_amount_inr,
@@ -519,7 +541,7 @@ async def webhook_razorpay(request: Request, session: Session = Depends(get_sess
 def _courier_key_ok(request: Request, session: Session) -> bool:
     expected_key = (settings.COURIER_WEBHOOK_API_KEY or "").strip()
     provided_key = request.headers.get("x-api-key", "").strip()
-    if expected_key and provided_key != expected_key:
+    if expected_key and not hmac.compare_digest(provided_key, expected_key):
         log_audit(session, channel="COURIER", step_name="COURIER_WEBHOOK_AUTH_WARN",
                   decision_detail="Missing or invalid x-api-key; ignored and acknowledged with HTTP 200.",
                   payload={"provided": bool(provided_key)})

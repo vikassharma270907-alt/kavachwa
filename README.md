@@ -22,7 +22,7 @@ caveats in the blueprint.)
 
 ## What KavachWA does
 
-1. **Scores** each order and holds risky COD orders before dispatch.
+1. **Scores** each order (including an address intelligence check for missing house/flat number, landmark, and street/area) and holds risky COD orders before dispatch.
 2. **Verifies** them on WhatsApp with a Meta utility template, and collects the landmark from
    a text or a Hinglish voice note.
 3. **Converts** willing buyers to prepaid with a capped ₹75 UPI discount, confirmed by a
@@ -43,10 +43,10 @@ happen next and enforces the guardrails.
 
 | Kipps.AI feature | What KavachWA uses it for | Config or code |
 |---|---|---|
-| WhatsApp AI agent with voice notes and Vision AI | Talks to the buyer in English, Hindi or Hinglish, reads voice notes and call-log screenshots, and calls the API functions below | `kipps_config/system_prompt_whatsapp_ai.md` |
+| WhatsApp AI agent with voice notes and Vision AI | Talks to the buyer in English, Hindi, Hinglish, Tamil or Telugu (via the reply router), reads voice notes and call-log screenshots, and calls the API functions below | `kipps_config/system_prompt_whatsapp_ai.md` |
 | AI agent API functions | `route_reply`, `confirm_order`, `cancel_order`, `enrich_address`, `create_upi_link`, `submit_ndr_action`, `escalate_to_ops`, each a POST to `/api/v1/tools/*` with an `X-KavachWA-Secret` header | `kipps_config/kipps_api_functions.json`, `backend/app/routers/agent_tools.py` |
 | Built-in functions | Assign to Human Agent, Tag Contact, Send WhatsApp Notification | `kipps_config/kipps_api_functions.json` |
-| WhatsApp utility templates | COD verification in English and Hindi, hold reminder, out-for-delivery ping, NDR rescue and reminder, UPI confirmation, delivery feedback | `kipps_config/whatsapp_templates.json` |
+| WhatsApp utility templates | COD verification in English, Hindi, Tamil and Telugu, hold reminder, out-for-delivery ping, NDR rescue and reminder, UPI confirmation, delivery feedback | `kipps_config/whatsapp_templates.json` |
 | Workflows with API/Webhook triggers | The backend starts the COD verify, follow-up, voice fallback, NDR rescue, UPI confirmed and ops alert workflows | `KIPPS_WORKFLOW_*_URL` in `.env.example` |
 | Voice AI | Calls the buyer in Hinglish when WhatsApp goes quiet, can send the UPI link during the call, and reports the outcome through the post-call webhook | `kipps_config/system_prompt_voice_ai.md`, `/api/v1/webhooks/kipps-voice-complete` |
 | Contacts API | Upserts the buyer on every stage change with stage, risk and flag tags and 12 `kavach_*` custom fields | `backend/app/services/kipps_crm.py`, `tools/kipps_setup.py` |

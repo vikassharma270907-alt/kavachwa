@@ -104,11 +104,11 @@ flowchart LR
 | `backend/app/routers/agent_tools.py` | tools the Kipps AI agent calls; `X-KavachWA-Secret` or `X-Tool-Secret` header |
 | `backend/app/routers/dashboard.py` | state snapshot, SSE stream, compliance, Kipps status, follow-ups, guardrails, evidence pack, escalation resolve, reset |
 | `backend/app/routers/simulator.py` | single-step simulators and the five scripted scenes; they call the same webhook and tool functions |
-| `backend/app/services/risk_engine.py` | risk score and tier |
+| `backend/app/services/risk_engine.py` | risk score, tier and address completeness intelligence (detects missing house/flat number, landmark, and street/area at scoring time) |
 | `backend/app/services/lifecycle.py` | `set_status`: one place where status, stage, transitions, CRM sync and follow-up scheduling happen |
 | `backend/app/services/followups.py` | scheduling, cancellation, firing, opt-out, scheduler loop |
 | `backend/app/services/escalation.py` | priority rules, SLA, handoff brief, per-category default resolution |
-| `backend/app/services/intent_router.py` | reply intent and language (English, Hindi, Hinglish) |
+| `backend/app/services/intent_router.py` | reply intent and language (English, Hindi, Hinglish, Tamil, Telugu) |
 | `backend/app/services/guardrails.py` | evidence gate, pincode lock, discount cap, masking |
 | `backend/app/services/kipps_crm.py`, `kipps_client.py` | contact payloads, live/mock modes, allowlist, retries |
 | `frontend/src/` | control tower, buyer journey and analytics tabs |
@@ -172,7 +172,7 @@ Production values belong in hours; they are environment settings.
 |---|---|---|
 | Contacts API (`/api/v1/contacts/contacts/`, tags, custom fields) | upsert by exact phone match; tags and fields derived from state | `KIPPS_CRM_MODE`, `KIPPS_SEND_ALLOWLIST` |
 | Workflow API/Webhook trigger (`/campaign/webhook/{uuid}/inbound/`) | COD verify, NDR rescue, UPI confirmed, follow-up, voice fallback, ops alert | `KIPPS_WORKFLOW_*_URL`; campaign must be Active |
-| WhatsApp templates | 8 utility templates incl. Hindi verification | `kipps_config/whatsapp_templates.json` |
+| WhatsApp templates | 10 utility templates incl. Hindi, Tamil and Telugu verification | `kipps_config/whatsapp_templates.json` |
 | AI agent API functions | 7 tools, 5 s budget each | `kipps_config/kipps_api_functions.json` |
 | AI agent prompts | WhatsApp and voice prompts | `kipps_config/system_prompt_*.md` |
 | Voice AI post-call webhook | `{contact, transcript, recorded_url, user_data}` → order update | `/api/v1/webhooks/kipps-voice-complete` |
