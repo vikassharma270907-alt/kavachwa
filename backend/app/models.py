@@ -37,6 +37,7 @@ class Order(SQLModel, table=True):
     crm_stage: str = "new_order"
     opted_out: bool = False
     preferred_language: str = "en"  # en | hi | hinglish
+    in_holdout: bool = False
     created_at: datetime = Field(default_factory=utcnow)
     updated_at: datetime = Field(default_factory=utcnow)
 
@@ -194,3 +195,18 @@ class WebhookReceipt(SQLModel, table=True):
     id: str = Field(primary_key=True)  # "<provider>:<event id>"
     provider: str
     received_at: datetime = Field(default_factory=utcnow)
+
+
+class MerchantSettings(SQLModel, table=True):
+    """Persisted per-merchant operational settings and guardrailed knobs."""
+
+    __tablename__ = "merchant_settings"
+
+    merchant_id: str = Field(default="default", primary_key=True)
+    upi_discount_inr: int = 75
+    hold_window_minutes: int = 90
+    sla_p1_minutes: int = 30
+    sla_p2_minutes: int = 120
+    sla_p3_minutes: int = 240
+    holdout_pct: float = 10.0
+    updated_at: datetime = Field(default_factory=utcnow)

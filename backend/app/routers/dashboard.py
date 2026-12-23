@@ -25,17 +25,24 @@ from app.models import (
     CrmSyncEvent,
     Escalation,
     FollowUp,
+    MerchantSettings,
     NdrEvent,
     Order,
     StageTransition,
     UpiLink,
     WebhookReceipt,
+    utcnow,
 )
 from app.routers.helpers import build_dashboard_state, publish_state_refresh
 from app.services import escalation as escalation_service
 from app.services import kipps_client
 from app.services.broadcaster import broadcaster
 from app.services.compliance import compute_compliance
+from app.services.experiment import (
+    compute_courier_scorecard,
+    compute_holdout_report,
+    get_merchant_settings,
+)
 from app.services.followups import advance_schedule, run_due_followups
 from app.services.guardrails import build_evidence_pack, summarize_guardrails
 
@@ -47,6 +54,16 @@ DEMO_CALL_WAV = Path(__file__).resolve().parents[1] / "static" / "demo_call.wav"
 class ResolveEscalationPayload(BaseModel):
     resolution_action: str = Field(default="APPROVED_DISPUTE", max_length=40)
     operator_note: str = Field(default="Verified dossier and approved courier dispute.", max_length=500)
+
+
+class MerchantSettingsUpdate(BaseModel):
+    merchant_id: str = Field(default="default", min_length=1, max_length=64)
+    upi_discount_inr: int = Field(default=75, ge=0, le=150)
+    hold_window_minutes: int = Field(default=90, ge=1, le=10_080)
+    sla_p1_minutes: int = Field(default=30, ge=1, le=10_080)
+    sla_p2_minutes: int = Field(default=120, ge=1, le=10_080)
+    sla_p3_minutes: int = Field(default=240, ge=1, le=10_080)
+    holdout_pct: float = Field(default=10.0, ge=0.0, le=50.0)
 
 
 def _build_demo_wav_bytes() -> bytes:
@@ -184,6 +201,54 @@ async def advance_followups(seconds: int = Query(default=30, ge=1, le=86_400),
 async def get_guardrails_telemetry(session: Session = Depends(get_session)) -> dict[str, Any]:
     logs = session.exec(select(AgentAuditLog)).all()
     return {"ok": True, "guardrails": summarize_guardrails(list(logs))}
+
+
+@router.get("/dashboard/holdout")
+async def get_holdout_report(
+    merchant_id: str = Query(default="default"),
+    session: Session = Depends(get_session),
+) -> dict[str, Any]:
+    """Holdout experiment comparison between control and treatment orders."""
+    return compute_holdout_report(session, merchant_id=merchant_id)
+
+
+@router.get("/dashboard/couriers")
+async def get_courier_scorecard(session: Session = Depends(get_session)) -> dict[str, Any]:
+    """Per-courier verified fake-NDR rate scorecard."""
+    return compute_courier_scorecard(session)
+
+
+@router.get("/dashboard/settings")
+async def read_merchant_settings(
+    merchant_id: str = Query(default="default"),
+    session: Session = Depends(get_session),
+) -> dict[str, Any]:
+    """Return persisted merchant settings (or defaults if not yet saved)."""
+    row = get_merchant_settings(session, merchant_id=merchant_id)
+    return row.model_dump(mode="json")
+
+
+@router.put("/dashboard/settings")
+async def update_merchant_settings(
+    payload: MerchantSettingsUpdate,
+    session: Session = Depends(get_session),
+) -> dict[str, Any]:
+    """Validate and persist merchant settings (protected by X-Admin-Token when configured)."""
+    row = session.get(MerchantSettings, payload.merchant_id)
+    if row is None:
+        row = MerchantSettings(merchant_id=payload.merchant_id)
+    row.upi_discount_inr = payload.upi_discount_inr
+    row.hold_window_minutes = payload.hold_window_minutes
+    row.sla_p1_minutes = payload.sla_p1_minutes
+    row.sla_p2_minutes = payload.sla_p2_minutes
+    row.sla_p3_minutes = payload.sla_p3_minutes
+    row.holdout_pct = payload.holdout_pct
+    row.updated_at = utcnow()
+    session.add(row)
+    session.commit()
+    session.refresh(row)
+    publish_state_refresh(session)
+    return row.model_dump(mode="json")
 
 
 @router.get("/dashboard/evidence-pack/{order_id}")

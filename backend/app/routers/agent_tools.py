@@ -29,12 +29,13 @@ from app.routers.helpers import (
 from app.services.conversation import add_message
 from app.services.courier_client import release_awb, submit_ndr_action
 from app.services.escalation import open_escalation
+from app.services.experiment import get_merchant_settings
 from app.services.followups import opt_out_phone
 from app.services.guardrails import validate_fake_ndr_evidence
 from app.services.intent_router import route_reply
 from app.services.kipps_crm import record_contact_sync
 from app.services.lifecycle import set_status
-from app.services.razorpay_client import create_upi_payment_link
+from app.services.razorpay_client import MAX_UPI_DISCOUNT_INR, create_upi_payment_link
 from app.services.risk_engine import has_landmark
 
 PRE_DISPATCH = {"NEW", "HOLD_PENDING_VERIFY", "CONFIRMED_COD", "PREPAID_CONVERTED"}
@@ -162,6 +163,7 @@ async def tool_confirm_order(payload: OrderRefPayload, session: Session = Depend
     if order.status not in PRE_DISPATCH:
         return {"ok": False, "order_id": order.id, "reason": f"ORDER_ALREADY_{order.status}"}
 
+    configured_discount = min(max(0, get_merchant_settings(session, "default").upi_discount_inr), MAX_UPI_DISCOUNT_INR)
     eligible = order.payment_mode == "COD" and order.cod_amount_inr >= settings.UPI_MIN_ORDER_INR
     _release(order)
     session.add(order)
@@ -174,7 +176,7 @@ async def tool_confirm_order(payload: OrderRefPayload, session: Session = Depend
         set_status(session, order, "CONFIRMED_COD", trigger="BUYER_CONFIRMED")
     message = (
         f"Thanks {order.customer_name.split()[0]}, your order is confirmed. "
-        + (f"Pay by UPI now and save ₹{settings.UPI_DISCOUNT_INR} with priority dispatch?" if eligible else "")
+        + (f"Pay by UPI now and save ₹{configured_discount} with priority dispatch?" if eligible else "")
     ).strip()
     add_message(session, order, direction="OUTBOUND", sender="AI_AGENT", kind="text", body=message)
     publish_state_refresh(session)
@@ -186,7 +188,7 @@ async def tool_confirm_order(payload: OrderRefPayload, session: Session = Depend
         "courier_name": order.courier_name,
         "needs_landmark": _needs_landmark(order),
         "eligible_for_upi": eligible,
-        "discount_inr": settings.UPI_DISCOUNT_INR if eligible else 0,
+        "discount_inr": configured_discount if eligible else 0,
         "message": message,
     }
 
@@ -278,9 +280,15 @@ async def tool_create_upi_link(payload: CreateUpiLinkPayload, session: Session =
         return {"ok": False, "order_id": order.id, "reason": "BELOW_MIN_ORDER_VALUE",
                 "min_order_inr": settings.UPI_MIN_ORDER_INR}
 
+    discount_override = payload.discount_override_inr
+    if discount_override is None:
+        discount_override = min(
+            max(0, get_merchant_settings(session, "default").upi_discount_inr),
+            MAX_UPI_DISCOUNT_INR,
+        )
     link = await create_upi_payment_link(order_id=order.id, customer_name=order.customer_name,
                                          phone=order.phone, cod_amount_inr=order.cod_amount_inr,
-                                         discount_override_inr=payload.discount_override_inr)
+                                         discount_override_inr=discount_override)
     existing = session.get(UpiLink, link["id"])
     if existing is not None:
         existing.discount_inr = link["discount_inr"]

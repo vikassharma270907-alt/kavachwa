@@ -81,6 +81,8 @@ def test_risk_scoring_tiers() -> None:
 
 def test_cancel_saves_freight(client: TestClient) -> None:
     """Cancelling a held COD order pre-dispatch saves ₹215 direct freight."""
+    # KW-CANCEL-1 hashes into the default 10% holdout bucket; disable holdout to test cancel flow.
+    assert client.put("/api/v1/dashboard/settings", json={"holdout_pct": 0.0}).status_code == 200
     resp = client.post(
         "/api/v1/webhooks/order-created",
         json={

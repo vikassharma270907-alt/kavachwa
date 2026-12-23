@@ -60,7 +60,7 @@ async def guard_dashboard_writes(request, call_next):
 
 
 def get_settings_token() -> str:
-    from app.config import settings, validate_production_secrets
+    from app.config import settings
     return settings.KAVACH_ADMIN_TOKEN.strip()
 
 
@@ -68,7 +68,7 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=_allowed_origins or ["http://127.0.0.1:5173"],
     allow_credentials=True,
-    allow_methods=["GET", "POST", "OPTIONS"],
+    allow_methods=["GET", "POST", "PUT", "OPTIONS"],
     allow_headers=["*"],
 )
 

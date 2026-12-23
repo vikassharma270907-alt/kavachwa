@@ -25,6 +25,7 @@ from app.routers.helpers import (
 )
 from app.services.conversation import add_message, add_template_message
 from app.services.courier_client import release_awb
+from app.services.experiment import get_merchant_settings, is_in_holdout
 from app.services.followups import opt_out_phone, schedule_ndr_followups
 from app.services.intent_router import route_reply
 from app.services.kipps_client import trigger_workflow
@@ -166,12 +167,30 @@ async def process_order_created(payload: OrderCreatedPayload, session: Session) 
     order.rto_risk_score = score
     order.rto_risk_tier = tier
     order.risk_reasons_json = json.dumps(reasons)
+    holdout_pct = get_merchant_settings(session, "default").holdout_pct
+    order.in_holdout = is_in_holdout(order.id, holdout_pct)
     session.add(order)
     session.commit()
     session.refresh(order)
 
     needs_verification = is_dup or tier != "LOW"
-    if needs_verification:
+    if needs_verification and order.in_holdout:
+        _release_awb(order)
+        log_audit(
+            session, order_id=order.id, phone=order.phone, channel="SYSTEM",
+            step_name="HOLDOUT_NO_INTERVENTION",
+            decision_detail=(
+                f"Holdout control group (no intervention): assigned to {holdout_pct:.1f}% holdout "
+                f"(risk {score}/100 {tier}); skipping COD verification workflow and follow-ups."
+            ),
+            payload={
+                "order_id": order.id, "score": score, "tier": tier, "reasons": reasons,
+                "in_holdout": True, "holdout_pct": holdout_pct, "awb_code": order.awb_code,
+            },
+        )
+        set_status(session, order, "CONFIRMED_COD", trigger="HOLDOUT_CONTROL")
+        trigger_result = {"sent": False, "mode": "holdout_no_intervention"}
+    elif needs_verification:
         log_audit(
             session, order_id=order.id, phone=order.phone, channel="SYSTEM",
             step_name="DUPLICATE_COD_DETECTED" if is_dup else "ORDER_RISK_SCORED",
@@ -180,7 +199,8 @@ async def process_order_created(payload: OrderCreatedPayload, session: Session) 
                 if is_dup else f"Risk {score}/100 ({tier}): AWB held pending WhatsApp verification."
             ),
             payload={"order_id": order.id, "score": score, "tier": tier, "reasons": reasons,
-                     "needs_landmark": needs_landmark, "is_duplicate_24h": is_dup},
+                     "needs_landmark": needs_landmark, "is_duplicate_24h": is_dup,
+                     "in_holdout": False},
         )
         set_status(session, order, "HOLD_PENDING_VERIFY", trigger=f"RISK_SCORED_{tier}")
         add_template_message(session, order, "kavachwa_cod_verify_v1")
@@ -199,7 +219,7 @@ async def process_order_created(payload: OrderCreatedPayload, session: Session) 
                 f"via {order.courier_name}."
             ),
             payload={"order_id": order.id, "score": score, "tier": tier, "awb_code": order.awb_code,
-                     "reasons": reasons},
+                     "reasons": reasons, "in_holdout": order.in_holdout},
         )
         set_status(session, order, "CONFIRMED_COD", trigger="AUTO_APPROVED_LOW_RISK")
         trigger_result = {"sent": False, "mode": "not_required_low_risk"}
@@ -212,6 +232,7 @@ async def process_order_created(payload: OrderCreatedPayload, session: Session) 
         "crm_stage": order.crm_stage,
         "rto_risk_score": score,
         "rto_risk_tier": tier,
+        "in_holdout": order.in_holdout,
         "is_duplicate_24h": is_dup,
         "needs_landmark": needs_landmark,
         "reasons": reasons,
