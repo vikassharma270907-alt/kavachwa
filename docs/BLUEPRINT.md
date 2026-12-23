@@ -156,6 +156,14 @@ Production values belong in hours; they are environment settings.
 * STOP opts the buyer out of every message and call; ops alerts continue.
 * Duplicate COD orders (same phone and item within 24 hours) are held and flagged.
 * Razorpay webhooks are HMAC-verified and applied once per event id.
+* `order-created` webhooks support HMAC verification (`X-KavachWA-Signature` hex or
+  `X-Shopify-Hmac-Sha256` base64); forged or missing signatures return 401 when
+  `ORDER_CREATED_WEBHOOK_SECRET` is set or outside mock mode.
+* When `KAVACH_ADMIN_TOKEN` is set, mutating requests to `/api/v1/dashboard/*` and
+  `/api/v1/simulator/*` require `X-Admin-Token` (constant-time check). The dashboard reads
+  the token at runtime from `sessionStorage` / an accessible prompt — never bundled.
+* Outside mock mode, startup fails fast if `RAZORPAY_WEBHOOK_SECRET` is empty or left at
+  its default, or if `KIPPS_TOOL_SHARED_SECRET` or `COURIER_WEBHOOK_SECRET` is empty.
 * Live sends and live CRM writes only reach phones on `KIPPS_SEND_ALLOWLIST`.
 * PII is masked in evidence packs and contact previews.
 
