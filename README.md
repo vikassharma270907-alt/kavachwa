@@ -6,6 +6,7 @@ ship, and fights fake delivery failures after.**
 Kipps.AI hackathon, Season 2 ("Build for New Age India"), Track 02 support and escalation,
 with Track 03 growth synergy. Built by Vikas Sharma.
 
+* Live demo: https://kavachwa-frontend.onrender.com/ (Render free tier; backend may take ~30–60 s to wake from sleep)
 * Demo video (4:14, English captions): https://youtu.be/z71LVRzBm6s
 * Blueprint with research, architecture and economics: [docs/BLUEPRINT.md](docs/BLUEPRINT.md)
 * Build prompt for another coding agent: [docs/MASTER_PROMPT.md](docs/MASTER_PROMPT.md)
