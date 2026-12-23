@@ -1,8 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
-import { BarChart3, BookOpen, Calculator, Lock, MapPin, Truck, Wallet } from 'lucide-react';
+import { BarChart3, BookOpen, Calculator, Lock, MapPin, Wallet } from 'lucide-react';
 import { resolveApiUrl } from '../api';
-import type { CourierScoreRow, DashboardKpis, PincodeHeatmapRow } from '../types';
+import type { CourierScoreRow, DashboardKpis, MerchantSettings, PincodeHeatmapRow } from '../types';
 import { formatInr, formatInrLakhs } from '../utils';
+import { CourierScorecardPanel } from './CourierScorecardPanel';
+import { HoldoutPanel } from './HoldoutPanel';
+import { MerchantSettingsPanel } from './MerchantSettingsPanel';
 
 interface GuardrailsTelemetry {
   evidence_gate_blocks: number;
@@ -19,6 +22,8 @@ interface AnalyticsRoiTabProps {
   heatmap: PincodeHeatmapRow[];
   courierScorecard: CourierScoreRow[];
   kpis: DashboardKpis;
+  onAdminAuthError?: (label: string, message: string, retry: () => Promise<void>) => void;
+  onNotify?: (kind: 'info' | 'success' | 'error', text: string) => void;
 }
 
 // Unit economics used by the calculator. Sources are listed in docs/BLUEPRINT.md.
@@ -101,13 +106,20 @@ function Slider({
   );
 }
 
-export function AnalyticsRoiTab({ heatmap, courierScorecard, kpis }: AnalyticsRoiTabProps) {
+export function AnalyticsRoiTab({
+  heatmap,
+  courierScorecard: _courierScorecard,
+  kpis,
+  onAdminAuthError,
+  onNotify,
+}: AnalyticsRoiTabProps) {
   const [showReference, setShowReference] = useState(true);
   const [monthlyOrders, setMonthlyOrders] = useState(10000);
   const [codSharePct, setCodSharePct] = useState(65);
   const [aovInr, setAovInr] = useState(1500);
   const [rtoReductionPp, setRtoReductionPp] = useState(12);
   const [guardrails, setGuardrails] = useState<GuardrailsTelemetry | null>(null);
+  const [settingsVersion, setSettingsVersion] = useState(0);
 
   useEffect(() => {
     let active = true;
@@ -162,7 +174,16 @@ export function AnalyticsRoiTab({ heatmap, courierScorecard, kpis }: AnalyticsRo
     { label: 'WhatsApp + AI spend', value: economics.messagingCost, color: 'bg-[#F43F5E]' },
   ];
   const bridgeMax = Math.max(...bridge.map((b) => b.value), 1);
-  const courierMax = Math.max(...courierScorecard.map((c) => c.ndrs), 1);
+  const telemetryRefreshKey =
+    kpis.orders_screened + kpis.fake_ndrs_disputed + kpis.escalations_open + settingsVersion;
+
+  const handleSettingsSaved = (saved: MerchantSettings) => {
+    setSettingsVersion((v) => v + 1);
+    onNotify?.(
+      'success',
+      `Merchant settings saved (UPI cap ₹${saved.upi_discount_inr}, holdout ${saved.holdout_pct}%).`,
+    );
+  };
 
   return (
     <div className="ops-scroll overflow-y-auto h-full pr-1 grid grid-cols-12 gap-4 pb-2">
@@ -274,32 +295,7 @@ export function AnalyticsRoiTab({ heatmap, courierScorecard, kpis }: AnalyticsRo
           )}
         </section>
 
-        <section className="rounded-xl border border-borderSubtle bg-[#111827] p-4 flex flex-col gap-3">
-          <div className="flex items-center gap-2">
-            <Truck className="h-4 w-4 text-[#FB7185]" aria-hidden="true" />
-            <h2 className="text-sm font-semibold text-[#F8FAFC]">Courier NDR scorecard</h2>
-          </div>
-          {courierScorecard.length === 0 ? (
-            <p className="text-[12px] text-[#64748B]">NDRs per courier appear here once a delivery fails.</p>
-          ) : (
-            <ul className="flex flex-col gap-2">
-              {courierScorecard.map((row) => (
-                <li key={row.courier} className="rounded-lg border border-borderSubtle bg-[#0F172A]/80 px-3 py-2">
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="text-[#E2E8F0]">{row.courier}</span>
-                    <span className="font-mono tabular-nums text-[#CBD5E1]">
-                      {row.ndrs} {row.ndrs === 1 ? 'NDR' : 'NDRs'} ·{' '}
-                      <span className="text-[#FB7185]">{row.fake_disputed} disputed as fake</span>
-                    </span>
-                  </div>
-                  <div className="mt-2">
-                    <Bar fraction={row.ndrs / courierMax} color="bg-[#FB7185]" height="h-1.5" />
-                  </div>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
+        <CourierScorecardPanel refreshKey={telemetryRefreshKey} />
 
         <section className="rounded-xl border border-borderSubtle bg-[#111827] p-4 flex flex-col gap-2.5">
           <div className="flex items-center justify-between gap-2">
@@ -334,7 +330,10 @@ export function AnalyticsRoiTab({ heatmap, courierScorecard, kpis }: AnalyticsRo
         </section>
       </div>
 
-      <section className="col-span-12 lg:col-span-7 rounded-xl border border-borderSubtle bg-[#111827] p-4 flex flex-col gap-4">
+      <div className="col-span-12 lg:col-span-7 flex flex-col gap-4 min-h-0">
+      <HoldoutPanel refreshKey={telemetryRefreshKey} />
+
+      <section className="rounded-xl border border-borderSubtle bg-[#111827] p-4 flex flex-col gap-4">
         <div className="flex items-center justify-between gap-2">
           <div>
             <div className="flex items-center gap-2">
@@ -466,6 +465,12 @@ export function AnalyticsRoiTab({ heatmap, courierScorecard, kpis }: AnalyticsRo
           </ul>
         </div>
       </section>
+
+      <MerchantSettingsPanel
+        onAdminAuthError={onAdminAuthError}
+        onSaved={handleSettingsSaved}
+      />
+      </div>
     </div>
   );
 }

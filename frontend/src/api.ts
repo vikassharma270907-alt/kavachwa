@@ -1,4 +1,10 @@
-import type { DashboardState } from './types';
+import type {
+  CourierScorecardResponse,
+  DashboardState,
+  HoldoutResponse,
+  MerchantSettings,
+  MerchantSettingsUpdate,
+} from './types';
 
 export const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? '').replace(/\/$/, '');
 
@@ -171,6 +177,32 @@ export async function fetchDashboardState(): Promise<DashboardState> {
   return normalizeState((await res.json()) as Partial<DashboardState>);
 }
 
+function extractErrorDetail(data: unknown, fallback: string): string {
+  if (!data || typeof data !== 'object') return fallback;
+  const record = data as { detail?: unknown; message?: unknown };
+  if (typeof record.detail === 'string' && record.detail.trim()) return record.detail;
+  if (Array.isArray(record.detail) && record.detail.length > 0) {
+    const parts = record.detail
+      .map((item) => {
+        if (typeof item === 'string') return item;
+        if (item && typeof item === 'object') {
+          const entry = item as { loc?: unknown; msg?: unknown };
+          const msg = typeof entry.msg === 'string' ? entry.msg : '';
+          const loc = Array.isArray(entry.loc)
+            ? entry.loc.filter((seg) => seg !== 'body').join('.')
+            : '';
+          if (loc && msg) return `${loc}: ${msg}`;
+          if (msg) return msg;
+        }
+        return '';
+      })
+      .filter(Boolean);
+    if (parts.length > 0) return parts.join('; ');
+  }
+  if (typeof record.message === 'string' && record.message.trim()) return record.message;
+  return fallback;
+}
+
 export async function postAction(
   path: string,
   body?: Record<string, unknown>,
@@ -188,8 +220,8 @@ export async function postAction(
   if (!res.ok) {
     let detail = `Request failed (${res.status})`;
     try {
-      const data = (await res.json()) as { detail?: string; message?: string };
-      detail = data.detail || data.message || detail;
+      const data: unknown = await res.json();
+      detail = extractErrorDetail(data, detail);
     } catch {
       // keep default status text
     }
@@ -203,6 +235,44 @@ export async function postAction(
   } catch {
     return { ok: true };
   }
+}
+
+export async function fetchHoldout(): Promise<HoldoutResponse> {
+  const res = await fetch(resolveApiUrl('/api/v1/dashboard/holdout'), {
+    headers: { Accept: 'application/json' },
+  });
+  if (!res.ok) {
+    throw new Error(`Holdout request failed (${res.status})`);
+  }
+  return (await res.json()) as HoldoutResponse;
+}
+
+export async function fetchCouriers(): Promise<CourierScorecardResponse> {
+  const res = await fetch(resolveApiUrl('/api/v1/dashboard/couriers'), {
+    headers: { Accept: 'application/json' },
+  });
+  if (!res.ok) {
+    throw new Error(`Courier scorecard request failed (${res.status})`);
+  }
+  return (await res.json()) as CourierScorecardResponse;
+}
+
+export async function fetchMerchantSettings(merchantId = 'default'): Promise<MerchantSettings> {
+  const res = await fetch(
+    resolveApiUrl(`/api/v1/dashboard/settings?merchant_id=${encodeURIComponent(merchantId)}`),
+    { headers: { Accept: 'application/json' } },
+  );
+  if (!res.ok) {
+    throw new Error(`Settings request failed (${res.status})`);
+  }
+  return (await res.json()) as MerchantSettings;
+}
+
+export async function updateMerchantSettings(
+  payload: MerchantSettingsUpdate,
+): Promise<MerchantSettings> {
+  const result = await postAction('/api/v1/dashboard/settings', { ...payload }, 'PUT');
+  return result as unknown as MerchantSettings;
 }
 
 export async function downloadEvidencePack(orderId: string): Promise<string> {
