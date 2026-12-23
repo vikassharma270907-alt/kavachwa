@@ -36,6 +36,22 @@ caveats in the blueprint.)
 Every step updates the buyer's **Kipps contact**: stage tag, risk and flag tags, and 12
 `kavach_*` custom fields.
 
+## How KavachWA uses Kipps.AI
+
+Kipps.AI runs every buyer-facing conversation. The KavachWA backend decides what should
+happen next and enforces the guardrails.
+
+| Kipps.AI feature | What KavachWA uses it for | Config or code |
+|---|---|---|
+| WhatsApp AI agent with voice notes and Vision AI | Talks to the buyer in English, Hindi or Hinglish, reads voice notes and call-log screenshots, and calls the API functions below | `kipps_config/system_prompt_whatsapp_ai.md` |
+| AI agent API functions | `route_reply`, `confirm_order`, `cancel_order`, `enrich_address`, `create_upi_link`, `submit_ndr_action`, `escalate_to_ops`, each a POST to `/api/v1/tools/*` with an `X-KavachWA-Secret` header | `kipps_config/kipps_api_functions.json`, `backend/app/routers/agent_tools.py` |
+| Built-in functions | Assign to Human Agent, Tag Contact, Send WhatsApp Notification | `kipps_config/kipps_api_functions.json` |
+| WhatsApp utility templates | COD verification in English and Hindi, hold reminder, out-for-delivery ping, NDR rescue and reminder, UPI confirmation, delivery feedback | `kipps_config/whatsapp_templates.json` |
+| Workflows with API/Webhook triggers | The backend starts the COD verify, follow-up, voice fallback, NDR rescue, UPI confirmed and ops alert workflows | `KIPPS_WORKFLOW_*_URL` in `.env.example` |
+| Voice AI | Calls the buyer in Hinglish when WhatsApp goes quiet, can send the UPI link during the call, and reports the outcome through the post-call webhook | `kipps_config/system_prompt_voice_ai.md`, `/api/v1/webhooks/kipps-voice-complete` |
+| Contacts API | Upserts the buyer on every stage change with stage, risk and flag tags and 12 `kavach_*` custom fields | `backend/app/services/kipps_crm.py`, `tools/kipps_setup.py` |
+| Inbox | Escalations reach a human agent with priority, SLA and a handoff brief | `escalate_to_ops` plus Assign to Human Agent |
+
 ## Submission checklist
 
 | Every submission must show | Where it happens | How to see it |
@@ -162,7 +178,7 @@ Details, data model, follow-up schedule and escalation rules: [docs/BLUEPRINT.md
 | `tools/` | Kipps workspace setup script |
 | `demo_pipeline/` | narration, screen recording, deck and video build (see below) |
 | `docs/` | blueprint and master prompt |
-| `legacy_callback_desk_README.md` and root `*.py` | earlier Callback Desk prototype kept for its tests |
+| `docs/legacy_callback_desk_README.md` and root `*.py` | earlier Callback Desk prototype kept for its tests |
 
 ## How the demo video was made
 
