@@ -26,7 +26,7 @@ from app.routers.helpers import (
     publish_state_refresh,
     resolve_order,
 )
-from app.services.conversation import add_message, add_template_message
+from app.services.conversation import add_message, add_template_message, cod_verify_template_for
 from app.services.courier_client import release_awb
 from app.services.experiment import get_merchant_settings, is_in_holdout
 from app.services.followups import opt_out_phone, schedule_ndr_followups
@@ -116,6 +116,7 @@ def _flat_order_payload(order: Order, **extra: Any) -> dict[str, Any]:
         "address_summary": order.address_enriched or order.address_raw,
         "rto_risk_score": order.rto_risk_score,
         "rto_risk_tier": order.rto_risk_tier,
+        "preferred_language": order.preferred_language or "en",
     }
     payload.update(extra)
     return payload
@@ -227,10 +228,12 @@ async def process_order_created(
                      "in_holdout": False},
         )
         set_status(session, order, "HOLD_PENDING_VERIFY", trigger=f"RISK_SCORED_{tier}")
-        add_template_message(session, order, "kavachwa_cod_verify_v1")
+        verify_template = cod_verify_template_for(order.preferred_language)
+        add_template_message(session, order, verify_template)
         trigger_result = await trigger_workflow(
             settings.KIPPS_WORKFLOW_COD_VERIFY_URL,
             _flat_order_payload(order, needs_landmark=needs_landmark, is_duplicate_24h=is_dup,
+                                template_name=verify_template,
                                 demo_wait_seconds=settings.DEMO_WAIT_SECONDS),
         )
     else:
