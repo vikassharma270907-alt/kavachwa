@@ -36,7 +36,7 @@ class Order(SQLModel, table=True):
     shiprocket_shipment_id: str | None = None
     crm_stage: str = "new_order"
     opted_out: bool = False
-    preferred_language: str = "en"  # en | hi | hinglish
+    preferred_language: str = "en"  # en | hi | hinglish | ta | te
     in_holdout: bool = False
     created_at: datetime = Field(default_factory=utcnow)
     updated_at: datetime = Field(default_factory=utcnow)

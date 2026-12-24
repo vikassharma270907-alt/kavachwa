@@ -2,25 +2,51 @@
 
 import asyncio
 from contextlib import asynccontextmanager, suppress
-
 import hmac
+import logging
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from sqlmodel import Session, select
 
-from app.config import settings, validate_production_secrets
+from app import database
+from app.config import is_live_mode, settings, validate_production_secrets
 from app.database import create_db_and_tables
+from app.models import Order
 from app.routers import agent_tools, dashboard, simulator, webhooks
 from app.services.followups import recover_stuck_followups, scheduler_loop
+
+logger = logging.getLogger(__name__)
+
+
+async def _maybe_auto_seed_demo() -> bool:
+    """Seed the 5 scripted demo scenes once when running an empty mock demo DB."""
+    if (
+        (settings.APP_ENV or "").strip().lower() != "demo"
+        or not settings.AUTO_SEED_DEMO_ON_STARTUP
+        or is_live_mode(settings)
+    ):
+        return False
+    with Session(database.engine) as session:
+        if session.exec(select(Order).limit(1)).first() is not None:
+            return False
+    try:
+        await simulator.run_scenes(list(simulator.SCENES), reset=False, pace=0.0)
+        logger.info("Auto-seeded %d demo scenes for empty demo database.", len(simulator.SCENES))
+        return True
+    except Exception:
+        logger.exception("Auto-seed demo scenes failed; continuing with empty database.")
+        return False
 
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
-    """Validate live secrets, create tables, recover crashed claims, run scheduler."""
+    """Validate live secrets, create tables, recover crashed claims, seed demo, run scheduler."""
     validate_production_secrets(settings)
     create_db_and_tables()
     recover_stuck_followups()
+    await _maybe_auto_seed_demo()
     stop = asyncio.Event()
     task = asyncio.create_task(scheduler_loop(stop)) if settings.FOLLOWUP_SCHEDULER_ENABLED else None
     try:

@@ -16,6 +16,7 @@ class Settings(BaseSettings):
     )
 
     APP_ENV: str = "dev"
+    AUTO_SEED_DEMO_ON_STARTUP: bool = True
     PUBLIC_BASE_URL: str = "http://127.0.0.1:8000"
     DATABASE_URL: str = "sqlite:///./kavachwa.db"
     DEMO_WAIT_SECONDS: int = 120

@@ -1,0 +1,143 @@
+{
+  "meta_category_note": "Every template below is transactional and submitted as Meta UTILITY. Promotional content (the ₹75 prepaid discount, the next-order offer) is never put inside a template: Meta re-categorises promotional copy as MARKETING (₹0.8631 vs ₹0.115 per message in India). The discount is offered in a free-form session reply after the buyer answers, which is inside the 24-hour customer service window and costs nothing. Variables never start or end the body (Meta rule). Placeholders map to the Kipps WhatsApp Template node parameters listed under 'variables'.",
+  "templates": [
+    {
+      "name": "kavachwa_cod_verify_v1",
+      "category": "UTILITY",
+      "language": "en",
+      "header": { "type": "TEXT", "text": "Order confirmation" },
+      "body": "Hello {{1}}, we received your Cash on Delivery order {{2}} for {{3}}. Amount due on delivery: ₹{{4}}. Delivery address: {{5}}. Use the buttons below to confirm, update the address, or cancel this order.",
+      "variables": ["first_name", "order_id", "item_summary", "cod_amount_inr", "address_summary"],
+      "buttons": [
+        { "type": "QUICK_REPLY", "text": "Confirm order" },
+        { "type": "QUICK_REPLY", "text": "Update address" },
+        { "type": "QUICK_REPLY", "text": "Cancel order" }
+      ],
+      "footer": "Reply STOP to stop order updates"
+    },
+    {
+      "name": "kavachwa_cod_verify_hi_v1",
+      "category": "UTILITY",
+      "language": "hi",
+      "header": { "type": "TEXT", "text": "अपना ऑर्डर कन्फ़र्म करें" },
+      "body": "नमस्ते {{1}}, आपका कैश ऑन डिलीवरी ऑर्डर {{2}} ({{3}}, ₹{{4}}) इस पते पर भेजने के लिए तैयार है: {{5}}. आज डिस्पैच के लिए कृपया नीचे कन्फ़र्म करें।",
+      "variables": ["first_name", "order_id", "item_summary", "cod_amount_inr", "address_summary"],
+      "buttons": [
+        { "type": "QUICK_REPLY", "text": "ऑर्डर कन्फ़र्म करें" },
+        { "type": "QUICK_REPLY", "text": "पता ठीक करें" },
+        { "type": "QUICK_REPLY", "text": "ऑर्डर रद्द करें" }
+      ],
+      "footer": "अपडेट बंद करने के लिए STOP लिखें"
+    },
+    {
+      "name": "kavachwa_cod_verify_ta_v1",
+      "category": "UTILITY",
+      "language": "ta",
+      "header": { "type": "TEXT", "text": "உங்கள் ஆர்டரை உறுதிப்படுத்தவும்" },
+      "body": "வணக்கம் {{1}}, உங்கள் கேஷ் ஆன் டெலிவரி ஆர்டர் {{2}} ({{3}}, ₹{{4}}) இந்த முகவரிக்கு அனுப்பத் தயாராக உள்ளது: {{5}}. இன்று அனுப்புவதற்காக கீழே உறுதிப்படுத்தவும்.",
+      "variables": ["first_name", "order_id", "item_summary", "cod_amount_inr", "address_summary"],
+      "buttons": [
+        { "type": "QUICK_REPLY", "text": "ஆர்டரை உறுதி செய்" },
+        { "type": "QUICK_REPLY", "text": "முகவரியை திருத்து" },
+        { "type": "QUICK_REPLY", "text": "ஆர்டரை ரத்து செய்" }
+      ],
+      "footer": "அப்டேட்களை நிறுத்த STOP அனுப்பவும்"
+    },
+    {
+      "name": "kavachwa_cod_verify_te_v1",
+      "category": "UTILITY",
+      "language": "te",
+      "header": { "type": "TEXT", "text": "మీ ఆర్డర్‌ను నిర్ధారించండి" },
+      "body": "నమస్కారం {{1}}, మీ క్యాష్ ఆన్ డెలివరీ ఆర్డర్ {{2}} ({{3}}, ₹{{4}}) ఈ చిరునామాకు పంపడానికి సిద్ధంగా ఉంది: {{5}}. ఈరోజే డిస్పాచ్ కోసం దయచేసి క్రింద నిర్ధారించండి.",
+      "variables": ["first_name", "order_id", "item_summary", "cod_amount_inr", "address_summary"],
+      "buttons": [
+        { "type": "QUICK_REPLY", "text": "ఆర్డర్ నిర్ధారించు" },
+        { "type": "QUICK_REPLY", "text": "చిరునామా మార్చు" },
+        { "type": "QUICK_REPLY", "text": "ఆర్డర్ రద్దు చేయి" }
+      ],
+      "footer": "అప్‌డేట్‌లు ఆపడానికి STOP పంపండి"
+    },
+    {
+      "name": "kavachwa_cod_reminder_v1",
+      "category": "UTILITY",
+      "language": "en",
+      "header": { "type": "TEXT", "text": "Your order is on hold" },
+      "body": "Hi {{1}}, order {{2}} ({{3}}, ₹{{4}}) is still waiting for your confirmation and will not ship until you reply. Tap a button or send a voice note.",
+      "variables": ["first_name", "order_id", "item_summary", "cod_amount_inr"],
+      "buttons": [
+        { "type": "QUICK_REPLY", "text": "Confirm order" },
+        { "type": "QUICK_REPLY", "text": "Cancel order" }
+      ],
+      "footer": "Reply STOP to stop order updates"
+    },
+    {
+      "name": "kavachwa_ofd_ping_v1",
+      "category": "UTILITY",
+      "language": "en",
+      "header": { "type": "TEXT", "text": "Arriving today" },
+      "body": "Hi {{1}}, order {{2}} (AWB {{3}}) is out for delivery today with {{4}}. Amount due at the door: ₹{{5}}. Will you be available?",
+      "variables": ["first_name", "order_id", "awb_code", "courier_name", "amount_due_inr"],
+      "buttons": [
+        { "type": "QUICK_REPLY", "text": "I'm available" },
+        { "type": "QUICK_REPLY", "text": "Reschedule" }
+      ],
+      "footer": "Reply STOP to stop order updates"
+    },
+    {
+      "name": "kavachwa_ndr_rescue_v1",
+      "category": "UTILITY",
+      "language": "en",
+      "header": { "type": "TEXT", "text": "Delivery attempt failed" },
+      "body": "Hi {{1}}, {{2}} marked delivery attempt {{3}} for order {{4}} (AWB {{5}}) as failed: {{6}}. Tell us what happened so we can fix it today.",
+      "variables": ["first_name", "courier_name", "attempt_count", "order_id", "awb_code", "reason_code"],
+      "buttons": [
+        { "type": "QUICK_REPLY", "text": "Nobody came" },
+        { "type": "QUICK_REPLY", "text": "Reattempt tomorrow" },
+        { "type": "QUICK_REPLY", "text": "Update address" }
+      ],
+      "footer": "You can reply with a call-log screenshot"
+    },
+    {
+      "name": "kavachwa_ndr_reminder_v1",
+      "category": "UTILITY",
+      "language": "en",
+      "header": { "type": "TEXT", "text": "Your parcel needs a reply" },
+      "body": "Hi {{1}}, order {{2}} will be returned to the seller if the next delivery attempt fails. Reply now so the courier gets the right time and address.",
+      "variables": ["first_name", "order_id"],
+      "buttons": [
+        { "type": "QUICK_REPLY", "text": "Nobody came" },
+        { "type": "QUICK_REPLY", "text": "Reattempt tomorrow" }
+      ],
+      "footer": "Reply STOP to stop order updates"
+    },
+    {
+      "name": "kavachwa_upi_confirmed_v1",
+      "category": "UTILITY",
+      "language": "en",
+      "header": { "type": "TEXT", "text": "Payment received" },
+      "body": "Thank you {{1}}, we received ₹{{2}} by UPI for order {{3}} (₹{{4}} saved). Payment reference {{5}}. Your order now ships with priority.",
+      "variables": ["first_name", "payable_amount_inr", "order_id", "discount_inr", "razorpay_payment_id"],
+      "buttons": [{ "type": "QUICK_REPLY", "text": "Track order" }],
+      "footer": "KavachWA order updates"
+    },
+    {
+      "name": "kavachwa_delivery_feedback_v1",
+      "category": "UTILITY",
+      "language": "en",
+      "header": { "type": "TEXT", "text": "Order delivered" },
+      "body": "Hi {{1}}, order {{2}} ({{3}}) was delivered. How was the delivery experience?",
+      "variables": ["first_name", "order_id", "item_summary"],
+      "buttons": [
+        { "type": "QUICK_REPLY", "text": "Great" },
+        { "type": "QUICK_REPLY", "text": "Had a problem" }
+      ],
+      "footer": "KavachWA order updates"
+    }
+  ],
+  "session_messages": {
+    "note": "Free-form replies sent by the Kipps AI agent inside the 24-hour window after the buyer answers. No template fee.",
+    "upi_offer": "Pay ₹{{payable_amount_inr}} by UPI now and save ₹{{discount_inr}}, with priority dispatch today: {{short_url}}",
+    "address_readback": "Naya address: {{confirmed_address_readback}}. Kya yeh bilkul sahi hai?",
+    "repeat_order_offer": "Thanks for the rating. Your next order ships free if you pay by UPI."
+  }
+}

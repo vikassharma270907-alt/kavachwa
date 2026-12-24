@@ -18,12 +18,25 @@ from sqlmodel import Session
 from app.models import ConversationMessage, Order
 
 TEMPLATES_PATH = Path(__file__).resolve().parents[3] / "kipps_config" / "whatsapp_templates.json"
+BUNDLED_TEMPLATES_PATH = Path(__file__).resolve().parents[1] / "static" / "whatsapp_templates.json"
+
+COD_VERIFY_TEMPLATES: dict[str, str] = {
+    "hi": "kavachwa_cod_verify_hi_v1",
+    "ta": "kavachwa_cod_verify_ta_v1",
+    "te": "kavachwa_cod_verify_te_v1",
+}
+
+
+def cod_verify_template_for(language: str | None) -> str:
+    """Return the localized COD verification template name, defaulting to English."""
+    code = (language or "en").strip().lower().split("-", 1)[0].split("_", 1)[0]
+    return COD_VERIFY_TEMPLATES.get(code, "kavachwa_cod_verify_v1")
 
 _FALLBACK_TEMPLATES: dict[str, dict[str, Any]] = {
     "kavachwa_cod_verify_v1": {
         "body": "Hi {{1}}, please confirm your Cash on Delivery order #{{2}} for {{3}} (Rs {{4}}).",
         "variables": ["first_name", "order_id", "item_summary", "cod_amount_inr"],
-        "buttons": [{"text": "Confirm order"}, {"text": "Fix address"}, {"text": "Cancel order"}],
+        "buttons": [{"text": "Confirm order"}, {"text": "Update address"}, {"text": "Cancel order"}],
     }
 }
 
@@ -31,11 +44,15 @@ _FALLBACK_TEMPLATES: dict[str, dict[str, Any]] = {
 @lru_cache(maxsize=1)
 def load_templates() -> dict[str, dict[str, Any]]:
     """Load approved template copy keyed by template name."""
-    try:
-        data = json.loads(TEMPLATES_PATH.read_text(encoding="utf-8"))
-        return {t["name"]: t for t in data.get("templates", []) if t.get("name")}
-    except (OSError, ValueError, KeyError):
-        return dict(_FALLBACK_TEMPLATES)
+    for path in (TEMPLATES_PATH, BUNDLED_TEMPLATES_PATH):
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+            templates = {t["name"]: t for t in data.get("templates", []) if t.get("name")}
+            if templates:
+                return templates
+        except (OSError, ValueError, KeyError):
+            continue
+    return dict(_FALLBACK_TEMPLATES)
 
 
 def template_variables(order: Order, **extra: Any) -> dict[str, Any]:

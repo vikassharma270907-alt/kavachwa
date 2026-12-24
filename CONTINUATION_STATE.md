@@ -52,8 +52,17 @@ Last updated: 23 Dec 2026. Hackathon deadline: 23 Dec 2026, 11:59 PM IST.
 
 ## Published
 
-* Public repository: https://github.com/vikassharma270907-alt/kavachwa (HEAD `fc40715`, pushed 23 Dec 2026).
+* Public repository: https://github.com/vikassharma270907-alt/kavachwa (published HEAD `fae00a3`, pushed 23 Dec 2026).
 * Demo video: https://youtu.be/z71LVRzBm6s (4:14, uploaded 23 Dec 2026).
+
+## Local branch fixes (24 Dec 2026)
+
+* Route COD verification templates by `preferred_language` (`hi`, `ta`, `te`, fallback `en`) and include `preferred_language` + `template_name` in the outbound Kipps workflow payload (`backend/app/services/conversation.py`, `backend/app/routers/webhooks.py`, `backend/app/models.py`).
+* Bundle `backend/app/static/whatsapp_templates.json` as a Docker-safe fallback copy of `kipps_config/whatsapp_templates.json` so `docker build backend/` renders all templates instead of falling back to English `kavachwa_cod_verify_v1` (`backend/app/services/conversation.py`, `backend/Dockerfile`).
+* Update `kipps_config/system_prompt_whatsapp_ai.md` to include Tamil (தமிழ் / Tanglish) and Telugu (తెలుగు / Tenglish), plus localized address-readback and UPI-offer guidance.
+* Add `AUTO_SEED_DEMO_ON_STARTUP` (default `true`, gated to empty mock `APP_ENV=demo` databases) in `backend/app/config.py`, `backend/app/main.py`, and `render.yaml` so cold free-tier wakes open at 5/5 compliance instead of 0/5.
+* Rewrite `kavachwa_cod_verify_v1` (English) in `kipps_config/whatsapp_templates.json` (and synced `backend/app/static/whatsapp_templates.json` + fallback button in `conversation.py`) to strictly factual `UTILITY`-safe order-confirmation copy (same 5 variables, no urgency phrasing).
+* Added regression tests in `backend/tests/test_indic_and_address.py` (unrun in this environment because `ensurepip`/`pytest` and `node` are unavailable and Docker daemon is stopped).
 
 ## Waiting on the author
 

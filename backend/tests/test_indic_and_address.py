@@ -192,3 +192,127 @@ def test_courier_webhook_uses_constant_time_key_compare(
         assert bad.status_code == 200
         assert bad.json() == {"ok": False, "reason": "INVALID_API_KEY"}
 
+
+# ---------------------------------------------------------------------------
+# Localized COD verify template routing & bundled Docker fallback
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("lang", "expected"),
+    [
+        ("en", "kavachwa_cod_verify_v1"),
+        ("hinglish", "kavachwa_cod_verify_v1"),
+        ("hi", "kavachwa_cod_verify_hi_v1"),
+        ("hi-IN", "kavachwa_cod_verify_hi_v1"),
+        ("ta", "kavachwa_cod_verify_ta_v1"),
+        ("ta_IN", "kavachwa_cod_verify_ta_v1"),
+        ("te", "kavachwa_cod_verify_te_v1"),
+        (None, "kavachwa_cod_verify_v1"),
+        ("fr", "kavachwa_cod_verify_v1"),
+    ],
+)
+def test_cod_verify_template_for_language(lang: str | None, expected: str) -> None:
+    from app.services.conversation import cod_verify_template_for
+
+    assert cod_verify_template_for(lang) == expected
+
+
+def test_bundled_whatsapp_templates_match_kipps_config_and_load(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from app.services import conversation
+
+    assert conversation.TEMPLATES_PATH.read_bytes() == conversation.BUNDLED_TEMPLATES_PATH.read_bytes()
+    monkeypatch.setattr(conversation, "TEMPLATES_PATH", tmp_path / "missing.json")
+    conversation.load_templates.cache_clear()
+    try:
+        loaded = conversation.load_templates()
+        assert "kavachwa_cod_verify_ta_v1" in loaded
+        assert "kavachwa_ndr_rescue_v1" in loaded
+    finally:
+        conversation.load_templates.cache_clear()
+
+
+def test_order_created_routes_localized_template_and_payload(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import json
+
+    from sqlmodel import Session, select
+
+    from app.models import ConversationMessage
+    from app.routers import webhooks
+
+    database.configure_engine(f"sqlite:///{tmp_path / 'lang.db'}")
+    database.create_db_and_tables()
+    captured: dict[str, object] = {}
+
+    async def fake_trigger(_url: str, flat_payload: dict[str, object]) -> dict[str, object]:
+        captured.update(flat_payload)
+        return {"sent": False, "mode": "mock_skipped"}
+
+    monkeypatch.setattr(webhooks, "trigger_workflow", fake_trigger)
+    payload = {
+        "order_id": "KW-LANG-TA-1",
+        "customer_name": "Karthik Subramanian",
+        "phone": "+919811105678",
+        "item_summary": "Linen Shirt",
+        "cod_amount_inr": 1899,
+        "address_raw": "T Nagar Chennai",
+        "pincode": "226010",
+        "preferred_language": "ta",
+    }
+    with TestClient(app) as client:
+        resp = client.post("/api/v1/webhooks/order-created", json=payload)
+        assert resp.status_code == 200
+        assert resp.json()["status"] == "HOLD_PENDING_VERIFY"
+
+    assert captured["preferred_language"] == "ta"
+    assert captured["template_name"] == "kavachwa_cod_verify_ta_v1"
+    with Session(database.engine) as session:
+        msg = session.exec(
+            select(ConversationMessage).where(ConversationMessage.order_id == "KW-LANG-TA-1")
+        ).first()
+        assert msg is not None
+        assert json.loads(msg.meta_json)["template_name"] == "kavachwa_cod_verify_ta_v1"
+
+
+# ---------------------------------------------------------------------------
+# Demo auto-seed guardrails (APP_ENV=demo, mock-only, empty DB only)
+# ---------------------------------------------------------------------------
+
+
+def test_auto_seed_demo_runs_only_for_empty_mock_demo_db(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import asyncio
+
+    from sqlmodel import Session, select
+
+    from app import main
+    from app.models import Order
+    from app.services.compliance import compute_compliance
+
+    database.configure_engine(f"sqlite:///{tmp_path / 'autoseed.db'}")
+    database.create_db_and_tables()
+
+    # Ignored in dev mode
+    monkeypatch.setattr(settings, "APP_ENV", "dev")
+    monkeypatch.setattr(settings, "AUTO_SEED_DEMO_ON_STARTUP", True)
+    assert asyncio.run(main._maybe_auto_seed_demo()) is False
+
+    # Ignored in live mode even when APP_ENV=demo
+    monkeypatch.setattr(settings, "APP_ENV", "demo")
+    monkeypatch.setattr(settings, "KIPPS_CRM_MODE", "live")
+    assert asyncio.run(main._maybe_auto_seed_demo()) is False
+
+    # Runs once in empty mock demo DB and reaches 5/5 compliance
+    monkeypatch.setattr(settings, "KIPPS_CRM_MODE", "mock")
+    assert asyncio.run(main._maybe_auto_seed_demo()) is True
+    with Session(database.engine) as session:
+        assert session.exec(select(Order).limit(1)).first() is not None
+        assert compute_compliance(session)["met"] == 5
+
+    # Idempotent on subsequent restart
+    assert asyncio.run(main._maybe_auto_seed_demo()) is False
