@@ -10,6 +10,8 @@ WORKDIR /app
 COPY requirements.txt ./
 RUN pip install --upgrade pip && pip install -r requirements.txt
 
+# Bundles app/static/whatsapp_templates.json (kept in sync with kipps_config/whatsapp_templates.json)
+# so `docker build backend/` works without escaping the build context.
 COPY app ./app
 
 RUN mkdir -p /data && useradd --create-home appuser && chown -R appuser:appuser /app /data
