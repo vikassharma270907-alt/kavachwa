@@ -551,7 +551,7 @@ export default function App() {
         </div>
       </header>
 
-      <main className="flex-1 lg:min-h-0 p-3 flex flex-col gap-3 lg:overflow-hidden">
+      <main className="flex-1 lg:min-h-0 p-3 pb-20 lg:pb-3 flex flex-col gap-3 lg:overflow-hidden">
         {!isOnline ? (
           <div
             role="alert"
@@ -695,7 +695,7 @@ export default function App() {
           key={toast.id}
           role="status"
           aria-live="polite"
-          className={`fixed bottom-4 right-4 z-50 flex items-center gap-2 rounded-lg border px-3.5 py-2.5 text-xs font-medium shadow-xl toast-enter ${
+          className={`fixed bottom-4 left-4 z-50 flex items-center gap-2 rounded-lg border px-3.5 py-2.5 text-xs font-medium shadow-xl toast-enter ${
             toast.kind === 'error'
               ? 'border-[#F43F5E]/40 bg-[#1F1218] text-[#FDA4AF]'
               : toast.kind === 'success'

@@ -228,7 +228,7 @@ function humanizeStep(step: string): string {
 
 function OrderTimeline({ logs }: { logs: AuditLogRecord[] }) {
   return (
-    <section data-shot="decisions" className="rounded-xl border border-borderSubtle bg-[#111827] p-3 flex flex-col gap-2 min-h-0">
+    <section data-shot="decisions" className="rounded-xl border border-borderSubtle bg-[#111827] p-3 flex flex-col gap-2 shrink-0">
       <div className="flex items-center gap-2">
         <ListTree className="h-4 w-4 text-[#94A3B8]" aria-hidden="true" />
         <h3 className="text-[13px] font-semibold text-[#F8FAFC]">Decisions for this order</h3>
@@ -353,7 +353,7 @@ export function BuyerJourney({ state, selectedOrderId, onSelectOrder }: BuyerJou
           demoAudioAvailable={state.config?.demo_call_recording_available === true}
         />
       </div>
-      <div className="col-span-12 md:col-span-4 xl:col-span-6 lg:min-h-0 lg:h-full ops-scroll lg:overflow-y-auto flex flex-col gap-3 pr-0.5">
+      <div className="col-span-12 md:col-span-4 xl:col-span-6 lg:min-h-0 lg:h-full ops-scroll lg:overflow-y-auto flex flex-col gap-3 pr-0.5 lg:pb-20">
         <KippsContactCard order={order} event={latestCrm} />
         <div className="grid grid-cols-1 xl:grid-cols-2 gap-3">
           <StageTimeline transitions={transitions} />

@@ -189,7 +189,7 @@ export function AnalyticsRoiTab({
 
   return (
     <div className="ops-scroll lg:overflow-y-auto overflow-x-hidden lg:h-full pr-0.5 lg:pr-1 grid grid-cols-12 content-start items-start gap-4 pb-4 lg:pb-2">
-      <div className="col-span-12 lg:col-span-5 flex flex-col gap-4 lg:min-h-0">
+      <div className="col-span-12 lg:col-span-5 flex flex-col gap-4 lg:min-h-0 lg:pb-20">
         <section className="rounded-xl border border-borderSubtle bg-[#111827] p-4 flex flex-col gap-3">
           <div className="flex items-center gap-2">
             <Wallet className="h-4 w-4 text-[#10B981]" aria-hidden="true" />
@@ -332,7 +332,7 @@ export function AnalyticsRoiTab({
         </section>
       </div>
 
-      <div className="col-span-12 lg:col-span-7 flex flex-col gap-4 lg:min-h-0">
+      <div className="col-span-12 lg:col-span-7 flex flex-col gap-4 lg:min-h-0 lg:pb-20">
       <HoldoutPanel refreshKey={telemetryRefreshKey} />
 
       <section className="rounded-xl border border-borderSubtle bg-[#111827] p-4 flex flex-col gap-4">
