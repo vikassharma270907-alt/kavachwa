@@ -150,6 +150,69 @@ button {
   touch-action: manipulation;
 }
 
+/* Kipps.AI embedded chat widget: compact emerald launcher matching KavachWA.
+   Cross-origin iframe internals (chat scrollbar, quick-reply chips) are vendor-controlled. */
+#kipps-chatbot .chatbot-button {
+  width: 3rem !important;
+  height: 3rem !important;
+  bottom: 0.875rem !important;
+  right: 0.875rem !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  border-radius: 9999px !important;
+  background: #10b981 !important;
+  color: #052e16 !important;
+  box-shadow:
+    0 8px 24px rgba(0, 0, 0, 0.45),
+    0 0 0 1px rgba(16, 185, 129, 0.35) !important;
+  transition:
+    background-color 0.15s ease,
+    transform 0.15s ease !important;
+}
+
+#kipps-chatbot .chatbot-button:hover {
+  background: #059669 !important;
+  transform: translateY(-1px);
+}
+
+#kipps-chatbot .chatbot-button:focus-visible {
+  outline: 2px solid #38bdf8 !important;
+  outline-offset: 2px !important;
+}
+
+/* Replace the opaque blue S3 icon (and bounce animation) with a crisp dark-emerald chat icon. */
+#kipps-chatbot .chatbot-button img.bouncing {
+  display: none !important;
+  animation: none !important;
+}
+
+#kipps-chatbot .chatbot-button.openedChatbotIcon::before {
+  content: '';
+  display: block;
+  width: 22px;
+  height: 22px;
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: contain;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='22' viewBox='0 0 24 24' fill='none' stroke='%23052E16' stroke-width='2.1' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7.9 20A9 9 0 1 0 4 16.1L2 22Z'/%3E%3C/svg%3E");
+}
+
+#kipps-chatbot .chatbot-button svg {
+  width: 20px !important;
+  height: 20px !important;
+  color: #052e16 !important;
+}
+
+@media (min-width: 641px) {
+  #kipps-chatbot .chatbot-div-container {
+    right: 0.875rem !important;
+    bottom: 0.875rem !important;
+    margin-right: 0 !important;
+    margin-bottom: 3.75rem !important;
+    max-height: min(650px, calc(100vh - 5.5rem)) !important;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   ::before,
