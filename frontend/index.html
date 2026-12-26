@@ -19,5 +19,32 @@
   <body class="bg-[#0B1120] text-[#F8FAFC] antialiased selection:bg-[#38BDF8]/25 selection:text-[#F8FAFC]">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
+    <!-- Kipps.AI KavachWA Web Support chat widget -->
+    <script>
+      (function () {
+        const onLoad = function () {
+          window.embeddedChatbotConfig = {
+            chatbotId: "d123b9e8-fb8a-44b3-878d-7c2435a9d64c",
+            divId: "kipps-chatbot",
+          };
+          let rootDiv = document.getElementById(window.embeddedChatbotConfig.divId);
+          if (!rootDiv) {
+            rootDiv = document.createElement("div");
+            rootDiv.id = window.embeddedChatbotConfig.divId;
+            document.body.appendChild(rootDiv);
+          }
+          const script = document.createElement("script");
+          script.src = "https://d3fauc22xtbmpo.cloudfront.net/embed-index.js";
+          script.defer = true;
+          script.async = true;
+          document.body.appendChild(script);
+        };
+        if (document.readyState === "complete") {
+          onLoad();
+        } else {
+          window.addEventListener("load", onLoad);
+        }
+      })();
+    </script>
   </body>
 </html>

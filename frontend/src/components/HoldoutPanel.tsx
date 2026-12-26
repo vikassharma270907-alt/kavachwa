@@ -43,10 +43,10 @@ function GroupCard({
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <p className="text-[12px] font-medium text-[#E2E8F0]">{label}</p>
-          <p className="text-[10.5px] text-[#64748B]">{subtitle}</p>
+          <p className="text-[11px] text-[#94A3B8]">{subtitle}</p>
         </div>
         <span
-          className={`shrink-0 rounded px-1.5 py-0.5 text-[10px] font-mono tabular-nums border ${
+          className={`shrink-0 rounded px-1.5 py-0.5 text-[11px] font-mono tabular-nums border ${
             meetsMin
               ? 'border-[#10B981]/30 bg-[#10B981]/10 text-[#6EE7B7]'
               : 'border-borderSubtle bg-[#162033] text-[#94A3B8]'
@@ -57,7 +57,7 @@ function GroupCard({
       </div>
 
       <div className="flex items-baseline justify-between gap-2">
-        <span className="text-[10.5px] text-[#94A3B8]">RTO rate</span>
+        <span className="text-[11px] text-[#94A3B8]">RTO rate</span>
         <span className="font-mono text-lg font-semibold text-[#F8FAFC] tabular-nums leading-none">
           {formatRatePct(stats)}
         </span>
@@ -72,7 +72,7 @@ function GroupCard({
         )}
       </div>
 
-      <div className="flex items-center justify-between text-[10.5px] font-mono text-[#64748B] tabular-nums">
+      <div className="flex items-center justify-between text-[11px] font-mono text-[#94A3B8] tabular-nums">
         <span>{stats.delivered} delivered</span>
         <span>{stats.returned_rto} RTO</span>
       </div>
@@ -118,13 +118,13 @@ export function HoldoutPanel({ refreshKey = 0 }: HoldoutPanelProps) {
               Holdout experiment
             </h2>
             {data && (
-              <span className="rounded border border-borderSubtle bg-[#162033] px-1.5 py-0.5 text-[10px] font-mono text-[#CBD5E1] tabular-nums">
+              <span className="rounded border border-borderSubtle bg-[#162033] px-1.5 py-0.5 text-[11px] font-mono text-[#CBD5E1] tabular-nums">
                 {data.holdout_pct}% control
               </span>
             )}
           </div>
-          <p className="mt-1 inline-flex items-center gap-1 text-[10.5px] text-[#94A3B8]">
-            <Database className="h-3 w-3 text-[#64748B] shrink-0" aria-hidden="true" />
+          <p className="mt-1 inline-flex items-center gap-1 text-[11px] text-[#94A3B8]">
+            <Database className="h-3 w-3 text-[#94A3B8] shrink-0" aria-hidden="true" />
             <span>Measured from merchant orders in the DB — never vendor benchmarks.</span>
           </p>
         </div>
@@ -142,12 +142,12 @@ export function HoldoutPanel({ refreshKey = 0 }: HoldoutPanelProps) {
       {error ? (
         <div
           role="alert"
-          className="rounded-lg border border-[#F43F5E]/35 bg-[#1F1218] px-3 py-2 text-[11.5px] text-[#FDA4AF]"
+          className="rounded-lg border border-[#F43F5E]/35 bg-[#1F1218] px-3 py-2 text-xs text-[#FDA4AF]"
         >
           {error}
         </div>
       ) : !data ? (
-        <div className="rounded-lg border border-borderSubtle bg-[#0F172A]/80 px-3 py-6 text-center text-[11.5px] text-[#64748B]">
+        <div className="rounded-lg border border-borderSubtle bg-[#0F172A]/80 px-3 py-6 text-center text-xs text-[#94A3B8]">
           Loading holdout stats…
         </div>
       ) : (
@@ -178,7 +178,7 @@ export function HoldoutPanel({ refreshKey = 0 }: HoldoutPanelProps) {
           >
             <div className="min-w-0">
               <p className="text-[11px] font-medium text-[#CBD5E1]">Measured lift (control − treatment)</p>
-              <p className="text-[10.5px] text-[#64748B] mt-0.5 leading-snug">
+              <p className="text-[11px] text-[#94A3B8] mt-0.5 leading-snug">
                 {data.note ||
                   (hasEnough
                     ? `Both groups meet minimum sample (n ≥ ${data.min_sample_per_group}).`

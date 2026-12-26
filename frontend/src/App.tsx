@@ -497,7 +497,7 @@ export default function App() {
           {demoRunning && !PRESENT_MODE && (
             <div
               role="status"
-              className="hidden lg:inline-flex items-center gap-1.5 rounded-full border border-[#10B981]/30 bg-[#10B981]/10 px-2.5 py-1 text-[11px] font-medium text-[#6EE7B7] tabular-nums"
+              className="hidden lg:inline-flex items-center gap-1.5 rounded-md border border-[#10B981]/30 bg-[#10B981]/10 px-2.5 py-1 text-[11px] font-medium text-[#6EE7B7] tabular-nums"
             >
               {sceneProgress
                 ? `Scene ${sceneProgress.index} of ${sceneProgress.total}: ${SCENE_LABELS[sceneProgress.scene] ?? sceneProgress.scene}`
@@ -505,7 +505,7 @@ export default function App() {
             </div>
           )}
           <div
-            className="hidden md:inline-flex items-center gap-1.5 rounded-full border border-borderSubtle bg-[#111827] px-2.5 py-1 text-[11px] font-medium text-[#CBD5E1]"
+            className="hidden md:inline-flex items-center gap-1.5 rounded-md border border-borderSubtle bg-[#111827] px-2.5 py-1 text-[11px] font-medium text-[#CBD5E1]"
             title={
               crmMode === 'live'
                 ? 'Contact upserts are written to the Kipps Contacts API for allowlisted phones.'
@@ -528,7 +528,7 @@ export default function App() {
                 ? 'X-Admin-Token saved in this tab session (click to update or clear)'
                 : 'Set runtime X-Admin-Token for protected dashboard and simulator writes'
             }
-            className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#38BDF8] ${
+            className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-[11px] font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#38BDF8] ${
               tokenSaved
                 ? 'border-[#10B981]/35 bg-[#10B981]/12 text-[#6EE7B7] hover:bg-[#10B981]/20'
                 : 'border-borderSubtle bg-[#111827] text-[#94A3B8] hover:text-[#F8FAFC] hover:bg-[#162033]'
@@ -538,7 +538,7 @@ export default function App() {
             <span className="hidden sm:inline">{tokenSaved ? 'Token set' : 'Admin token'}</span>
           </button>
           <div
-            className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium ${
+            className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-[11px] font-medium ${
               sseConnected
                 ? 'border-[#10B981]/35 bg-[#10B981]/12 text-[#34D399]'
                 : 'border-[#F59E0B]/35 bg-[#F59E0B]/12 text-[#FBBF24]'

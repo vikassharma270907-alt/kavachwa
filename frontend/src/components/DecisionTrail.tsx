@@ -64,7 +64,7 @@ export function DecisionTrail({ logs }: DecisionTrailProps) {
                 type="button"
                 onClick={() => setFilter(f)}
                 aria-pressed={active}
-                className={`rounded-full px-2.5 py-0.5 text-[10.5px] font-medium border transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#38BDF8] ${
+                className={`rounded-md px-2.5 py-0.5 text-[11px] font-medium border transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#38BDF8] ${
                   active
                     ? 'bg-[#38BDF8]/15 text-[#38BDF8] border-[#38BDF8]/40'
                     : 'bg-[#0F172A]/70 text-[#94A3B8] border-borderSubtle hover:text-[#E2E8F0] hover:border-slate-500/35'
@@ -80,7 +80,7 @@ export function DecisionTrail({ logs }: DecisionTrailProps) {
       {/* Event Feed */}
       <div className="ops-scroll overflow-y-auto flex-1 p-2.5 flex flex-col gap-2">
         {sortedAndFiltered.length === 0 ? (
-          <div className="h-full flex flex-col items-center justify-center text-center px-6 text-[#64748B]">
+          <div className="h-full flex flex-col items-center justify-center text-center px-6 text-[#94A3B8]">
             <Radio className="h-6 w-6 text-[#38BDF8]/40 mb-2" />
             <p className="text-xs font-medium text-[#94A3B8]">
               {logs.length === 0
@@ -107,7 +107,7 @@ export function DecisionTrail({ logs }: DecisionTrailProps) {
                 <div className="flex items-start justify-between gap-2">
                   <div className="flex items-center gap-1.5 flex-wrap min-w-0">
                     <span
-                      className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[9.5px] font-mono font-semibold tracking-wide ${badge.classes}`}
+                      className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[11px] font-mono font-semibold tracking-wide ${badge.classes}`}
                     >
                       <span className={`h-1.5 w-1.5 rounded-full ${badge.dot}`} />
                       {badge.label}
@@ -118,19 +118,19 @@ export function DecisionTrail({ logs }: DecisionTrailProps) {
                     </span>
 
                     {log.order_id && (
-                      <span className="font-mono text-[10.5px] text-[#94A3B8] bg-[#162033] px-1.5 py-0.5 rounded border border-borderSubtle">
+                      <span className="font-mono text-[11px] text-[#94A3B8] bg-[#162033] px-1.5 py-0.5 rounded border border-borderSubtle">
                         {log.order_id}
                       </span>
                     )}
 
                     {log.rupees_saved_delta > 0 && (
-                      <span className="inline-flex items-center rounded border border-[#10B981]/35 bg-[#10B981]/14 px-1.5 py-0.5 text-[10px] font-mono font-semibold text-[#34D399] tabular-nums">
+                      <span className="inline-flex items-center rounded border border-[#10B981]/35 bg-[#10B981]/14 px-1.5 py-0.5 text-[11px] font-mono font-semibold text-[#34D399] tabular-nums">
                         +{formatInr(log.rupees_saved_delta)} saved
                       </span>
                     )}
                   </div>
 
-                  <span className="font-mono text-[10.5px] text-[#64748B] tabular-nums shrink-0 mt-0.5">
+                  <span className="font-mono text-[11px] text-[#94A3B8] tabular-nums shrink-0 mt-0.5">
                     {formatTime(log.created_at)}
                   </span>
                 </div>
@@ -144,7 +144,7 @@ export function DecisionTrail({ logs }: DecisionTrailProps) {
                     <button
                       type="button"
                       onClick={() => toggleExpand(log.id)}
-                      className="inline-flex items-center gap-1 text-[10.5px] font-mono text-[#38BDF8] hover:text-[#7DD3FC] transition-colors"
+                      className="inline-flex items-center gap-1 text-[11px] font-mono text-[#38BDF8] hover:text-[#7DD3FC] transition-colors"
                     >
                       {isExpanded ? (
                         <ChevronDown className="h-3 w-3" />
@@ -155,7 +155,7 @@ export function DecisionTrail({ logs }: DecisionTrailProps) {
                     </button>
 
                     {isExpanded && (
-                      <pre className="mt-1.5 ops-scroll overflow-x-auto max-h-44 rounded-md border border-borderSubtle bg-[#070B14] p-2.5 text-[10.5px] leading-relaxed font-mono text-[#93C5FD]">
+                      <pre className="mt-1.5 ops-scroll overflow-x-auto max-h-44 rounded-md border border-borderSubtle bg-[#070B14] p-2.5 text-[11px] leading-relaxed font-mono text-[#93C5FD]">
                         {typeof parsedPayload === 'string'
                           ? parsedPayload
                           : JSON.stringify(parsedPayload, null, 2)}

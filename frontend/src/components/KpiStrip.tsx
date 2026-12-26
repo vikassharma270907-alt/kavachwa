@@ -28,9 +28,9 @@ function Tile({
   return (
     <div className="rounded-xl border border-borderSubtle bg-[#111827] px-4 py-3 flex items-center justify-between gap-3">
       <div className="min-w-0">
-        <p className="text-[11.5px] font-medium text-[#94A3B8]">{label}</p>
+        <p className="text-xs font-medium text-[#94A3B8]">{label}</p>
         <p className={`mt-1 text-2xl font-semibold tabular-nums leading-none ${accent}`}>{value}</p>
-        {sub && <p className="mt-1 text-[10.5px] font-mono text-[#64748B] tabular-nums truncate">{sub}</p>}
+        {sub && <p className="mt-1 text-[11px] font-mono text-[#94A3B8] tabular-nums truncate">{sub}</p>}
       </div>
       <div className="h-9 w-9 rounded-lg bg-[#162033] border border-borderSubtle flex items-center justify-center shrink-0">
         {icon}
@@ -41,7 +41,7 @@ function Tile({
 
 function Pill({ label, value, dot }: { label: string; value: number | string; dot: string }) {
   return (
-    <div className="inline-flex items-center gap-1.5 rounded-full border border-borderSubtle bg-[#111827] px-2.5 py-1">
+    <div className="inline-flex items-center gap-1.5 rounded-md border border-borderSubtle bg-[#111827] px-2.5 py-1">
       <span className={`h-1.5 w-1.5 rounded-full ${dot}`} />
       <span className="text-[#94A3B8]">{label}</span>
       <span className="font-mono font-semibold text-[#E2E8F0] tabular-nums">{value}</span>
@@ -86,14 +86,14 @@ export function KpiStrip({ kpis, crmMode }: KpiStripProps) {
           accent="text-[#F43F5E]"
         />
       </div>
-      <div className="flex flex-wrap items-center gap-2 text-[11.5px]">
+      <div className="flex flex-wrap items-center gap-2 text-xs">
         <Pill label="Follow-ups sent" value={kpis.followups_sent} dot="bg-[#FCD34D]" />
         <Pill label="Scheduled" value={kpis.followups_scheduled} dot="bg-[#F59E0B]" />
         <Pill label="Cancelled on reply" value={kpis.followups_cancelled} dot="bg-[#64748B]" />
         <Pill label="Stage changes" value={kpis.stage_changes} dot="bg-[#38BDF8]" />
         <Pill label={`Kipps contact upserts (${crmMode ?? 'mock'})`} value={kpis.crm_upserts} dot="bg-[#E2E8F0]" />
         <Pill label="Opted out" value={kpis.opted_out} dot="bg-[#94A3B8]" />
-        <span className="ml-auto hidden xl:inline text-[11px] font-mono text-[#64748B]">
+        <span className="ml-auto hidden xl:inline text-[11px] font-mono text-[#94A3B8]">
           ₹215 per avoided return · UPI discount capped at ₹150 · ₹0.115 per Meta utility message
         </span>
       </div>

@@ -55,7 +55,7 @@ export function CourierScorecardPanel({ refreshKey = 0 }: CourierScorecardPanelP
               Courier scorecard
             </h2>
           </div>
-          <p className="text-[10.5px] text-[#94A3B8] mt-0.5">
+          <p className="text-[11px] text-[#94A3B8] mt-0.5">
             Verified fake-NDR rate from merchant shipments
             {data ? ` · alert at ≥${thresholdPct} (min ${data.min_sample} shipments)` : ''}
           </p>
@@ -74,16 +74,16 @@ export function CourierScorecardPanel({ refreshKey = 0 }: CourierScorecardPanelP
       {error ? (
         <div
           role="alert"
-          className="rounded-lg border border-[#F43F5E]/35 bg-[#1F1218] px-3 py-2 text-[11.5px] text-[#FDA4AF]"
+          className="rounded-lg border border-[#F43F5E]/35 bg-[#1F1218] px-3 py-2 text-xs text-[#FDA4AF]"
         >
           {error}
         </div>
       ) : !data ? (
-        <div className="rounded-lg border border-borderSubtle bg-[#0F172A]/80 px-3 py-6 text-center text-[11.5px] text-[#64748B]">
+        <div className="rounded-lg border border-borderSubtle bg-[#0F172A]/80 px-3 py-6 text-center text-xs text-[#94A3B8]">
           Loading courier scorecard…
         </div>
       ) : couriers.length === 0 ? (
-        <p className="text-[12px] text-[#64748B]">
+        <p className="text-[12px] text-[#94A3B8]">
           No dispatched courier shipments recorded yet.
         </p>
       ) : (
@@ -97,13 +97,13 @@ export function CourierScorecardPanel({ refreshKey = 0 }: CourierScorecardPanelP
                 <div className="flex items-center gap-2 min-w-0">
                   <span className="text-[#E2E8F0] font-medium truncate">{row.courier}</span>
                   {row.alert && (
-                    <span className="inline-flex items-center gap-1 rounded border border-[#F43F5E]/40 bg-[#F43F5E]/15 px-1.5 py-0.5 text-[10px] font-medium text-[#FDA4AF] shrink-0">
+                    <span className="inline-flex items-center gap-1 rounded border border-[#F43F5E]/40 bg-[#F43F5E]/15 px-1.5 py-0.5 text-[11px] font-medium text-[#FDA4AF] shrink-0">
                       <AlertTriangle className="h-2.5 w-2.5 shrink-0" aria-hidden="true" />
                       Alert
                     </span>
                   )}
                   {!row.has_enough_sample && (
-                    <span className="rounded border border-borderSubtle bg-[#162033] px-1.5 py-0.5 text-[10px] text-[#94A3B8] shrink-0">
+                    <span className="rounded border border-borderSubtle bg-[#162033] px-1.5 py-0.5 text-[11px] text-[#94A3B8] shrink-0">
                       Low sample
                     </span>
                   )}
@@ -128,7 +128,7 @@ export function CourierScorecardPanel({ refreshKey = 0 }: CourierScorecardPanelP
                 )}
               </div>
 
-              <div className="flex items-center justify-between text-[10.5px] font-mono text-[#64748B] tabular-nums">
+              <div className="flex items-center justify-between text-[11px] font-mono text-[#94A3B8] tabular-nums">
                 <span>
                   {row.shipments} {row.shipments === 1 ? 'shipment' : 'shipments'}
                 </span>

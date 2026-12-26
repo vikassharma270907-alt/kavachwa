@@ -65,7 +65,7 @@ function OrderPicker({
       </div>
       <div className="ops-scroll overflow-y-auto flex-1 p-2 flex flex-col gap-1.5">
         {orders.length === 0 && (
-          <p className="px-2 py-6 text-center text-[12px] text-[#64748B]">No orders yet. Run the demo.</p>
+          <p className="px-2 py-6 text-center text-[12px] text-[#94A3B8]">No orders yet. Run the demo.</p>
         )}
         {orders.map((o) => {
           const active = o.id === selectedId;
@@ -81,13 +81,13 @@ function OrderPicker({
               }`}
             >
               <div className="flex items-center justify-between gap-2">
-                <span className="font-mono text-[11.5px] font-semibold text-[#F8FAFC]">{o.id}</span>
+                <span className="font-mono text-xs font-semibold text-[#F8FAFC]">{o.id}</span>
                 <span className="font-mono text-[11px] text-[#CBD5E1] tabular-nums">{formatInr(o.cod_amount_inr)}</span>
               </div>
-              <div className="mt-0.5 text-[11.5px] text-[#CBD5E1] truncate">{o.customer_name}</div>
+              <div className="mt-0.5 text-xs text-[#CBD5E1] truncate">{o.customer_name}</div>
               <div className="mt-1 flex items-center justify-between gap-1.5">
-                <span className={`rounded border px-1.5 py-0.5 text-[10px] font-medium ${status.classes}`}>{status.label}</span>
-                <span className={`rounded border px-1.5 py-0.5 text-[10px] font-mono tabular-nums ${getRiskTierStyle(o.rto_risk_tier)}`}>
+                <span className={`rounded border px-1.5 py-0.5 text-[11px] font-medium ${status.classes}`}>{status.label}</span>
+                <span className={`rounded border px-1.5 py-0.5 text-[11px] font-mono tabular-nums ${getRiskTierStyle(o.rto_risk_tier)}`}>
                   {o.rto_risk_score} {o.rto_risk_tier}
                 </span>
               </div>
@@ -124,12 +124,12 @@ function KippsContactCard({ order, event }: { order: OrderRecord | null; event: 
           <Contact className="h-4 w-4 text-[#E2E8F0]" />
           <h3 className="text-[13px] font-semibold text-[#F8FAFC]">Kipps contact</h3>
         </div>
-        <span className="rounded border border-borderSubtle bg-[#162033] px-1.5 py-0.5 text-[10px] font-mono text-[#CBD5E1]">
+        <span className="rounded border border-borderSubtle bg-[#162033] px-1.5 py-0.5 text-[11px] font-mono text-[#CBD5E1]">
           {statusText}
         </span>
       </div>
       {!order || !event ? (
-        <p className="text-[12px] text-[#64748B]">The contact upsert appears here after the first stage change.</p>
+        <p className="text-[12px] text-[#94A3B8]">The contact upsert appears here after the first stage change.</p>
       ) : (
         <>
           <div className="flex items-center justify-between text-[12px]">
@@ -140,7 +140,7 @@ function KippsContactCard({ order, event }: { order: OrderRecord | null; event: 
             {tags.map((t, i) => (
               <span
                 key={`${i}-${t}`}
-                className={`rounded-full border px-2 py-0.5 text-[10.5px] font-mono ${
+                className={`rounded-md border px-2 py-0.5 text-[11px] font-mono ${
                   t === 'needs-human'
                     ? 'border-[#F43F5E]/40 bg-[#F43F5E]/12 text-[#FDA4AF]'
                     : t.startsWith('stage-')
@@ -152,7 +152,7 @@ function KippsContactCard({ order, event }: { order: OrderRecord | null; event: 
               </span>
             ))}
           </div>
-          <dl className="grid grid-cols-2 gap-x-3 gap-y-1 text-[11.5px]">
+          <dl className="grid grid-cols-2 gap-x-3 gap-y-1 text-xs">
             {shown.map(([key, label]) => (
               <div key={key} className="flex items-baseline justify-between gap-2 border-b border-borderSubtle/60 py-0.5">
                 <dt className="text-[#94A3B8]">{label}</dt>
@@ -180,11 +180,11 @@ function StageTimeline({ transitions }: { transitions: StageTransitionRecord[] }
         <span className="ml-auto font-mono text-[11px] text-[#94A3B8] tabular-nums">{transitions.length}</span>
       </div>
       {transitions.length === 0 ? (
-        <p className="text-[12px] text-[#64748B]">No stage changes yet.</p>
+        <p className="text-[12px] text-[#94A3B8]">No stage changes yet.</p>
       ) : (
         <ol className="flex flex-col gap-1.5">
           {transitions.map((t, i) => (
-            <li key={t.id} className="flex items-start gap-2 text-[11.5px]">
+            <li key={t.id} className="flex items-start gap-2 text-xs">
               <span
                 className={`mt-1 h-2 w-2 rounded-full shrink-0 ${
                   i === transitions.length - 1 ? 'bg-[#38BDF8]' : 'bg-[#475569]'
@@ -192,12 +192,12 @@ function StageTimeline({ transitions }: { transitions: StageTransitionRecord[] }
               />
               <div className="min-w-0 flex-1">
                 <div className="text-[#E2E8F0]">
-                  {stageLabel(t.from_stage)} <span className="text-[#64748B]">→</span>{' '}
+                  {stageLabel(t.from_stage)} <span className="text-[#94A3B8]">→</span>{' '}
                   <span className="font-medium text-[#F8FAFC]">{stageLabel(t.to_stage)}</span>
                 </div>
-                <div className="font-mono text-[10px] text-[#64748B] truncate">{t.trigger}</div>
+                <div className="font-mono text-[11px] text-[#94A3B8] truncate">{t.trigger}</div>
               </div>
-              <span className="font-mono text-[10px] text-[#64748B] tabular-nums shrink-0">{formatTime(t.created_at)}</span>
+              <span className="font-mono text-[11px] text-[#94A3B8] tabular-nums shrink-0">{formatTime(t.created_at)}</span>
             </li>
           ))}
         </ol>
@@ -235,7 +235,7 @@ function OrderTimeline({ logs }: { logs: AuditLogRecord[] }) {
         <span className="ml-auto font-mono text-[11px] text-[#94A3B8] tabular-nums">{logs.length}</span>
       </div>
       {logs.length === 0 ? (
-        <p className="text-[12px] text-[#64748B]">Every decision the agent takes for this buyer is listed here.</p>
+        <p className="text-[12px] text-[#94A3B8]">Every decision the agent takes for this buyer is listed here.</p>
       ) : (
         <ol className="flex flex-col">
           {logs.map((log) => {
@@ -245,11 +245,11 @@ function OrderTimeline({ logs }: { logs: AuditLogRecord[] }) {
                 <span className={`mt-1.5 h-1.5 w-1.5 rounded-full shrink-0 ${channel.dot}`} aria-hidden="true" />
                 <div className="min-w-0 flex-1">
                   <div className="flex items-baseline gap-2">
-                    <span className="text-[11.5px] font-medium text-[#E2E8F0]">{humanizeStep(log.step_name)}</span>
+                    <span className="text-xs font-medium text-[#E2E8F0]">{humanizeStep(log.step_name)}</span>
                     {log.rupees_saved_delta > 0 && (
-                      <span className="font-mono text-[10.5px] text-[#34D399] tabular-nums">+{formatInr(log.rupees_saved_delta)}</span>
+                      <span className="font-mono text-[11px] text-[#34D399] tabular-nums">+{formatInr(log.rupees_saved_delta)}</span>
                     )}
-                    <span className="ml-auto font-mono text-[10px] text-[#64748B] tabular-nums shrink-0">
+                    <span className="ml-auto font-mono text-[11px] text-[#94A3B8] tabular-nums shrink-0">
                       {formatTime(log.created_at)}
                     </span>
                   </div>
@@ -267,7 +267,7 @@ function OrderTimeline({ logs }: { logs: AuditLogRecord[] }) {
 function FollowUpList({ followups, now }: { followups: FollowUpRecord[]; now: number }) {
   const icon = (f: FollowUpRecord) => {
     if (f.status === 'SENT') return <CheckCircle2 className="h-3.5 w-3.5 text-[#34D399]" />;
-    if (f.status === 'CANCELLED' || f.status === 'SKIPPED') return <XCircle className="h-3.5 w-3.5 text-[#64748B]" />;
+    if (f.status === 'CANCELLED' || f.status === 'SKIPPED') return <XCircle className="h-3.5 w-3.5 text-[#94A3B8]" />;
     if (f.kind.includes('VOICE')) return <PhoneCall className="h-3.5 w-3.5 text-[#5EEAD4]" />;
     if (f.status === 'RUNNING') return <CircleDashed className="h-3.5 w-3.5 text-[#FCD34D]" />;
     return <Clock3 className="h-3.5 w-3.5 text-[#FCD34D]" />;
@@ -282,24 +282,24 @@ function FollowUpList({ followups, now }: { followups: FollowUpRecord[]; now: nu
         </span>
       </div>
       {followups.length === 0 ? (
-        <p className="text-[12px] text-[#64748B]">Follow-ups are scheduled when an order is held for verification.</p>
+        <p className="text-[12px] text-[#94A3B8]">Follow-ups are scheduled when an order is held for verification.</p>
       ) : (
         <ul className="flex flex-col gap-1.5">
           {followups.map((f) => (
             <li key={f.id} className="rounded-lg border border-borderSubtle bg-[#0F172A]/80 px-2.5 py-1.5">
-              <div className="flex items-center gap-2 text-[11.5px]">
+              <div className="flex items-center gap-2 text-xs">
                 {icon(f)}
                 <span className="text-[#E2E8F0] font-medium">{FOLLOWUP_LABELS[f.kind] ?? f.kind}</span>
                 <span
-                  className={`ml-auto font-mono text-[10.5px] tabular-nums ${
-                    f.status === 'SCHEDULED' ? 'text-[#FCD34D]' : f.status === 'SENT' ? 'text-[#34D399]' : 'text-[#64748B]'
+                  className={`ml-auto font-mono text-[11px] tabular-nums ${
+                    f.status === 'SCHEDULED' ? 'text-[#FCD34D]' : f.status === 'SENT' ? 'text-[#34D399]' : 'text-[#94A3B8]'
                   }`}
                 >
                   {f.status === 'SCHEDULED' ? formatCountdown(f.due_at, now) : f.status.toLowerCase()}
                 </span>
               </div>
               {followUpNote(f) && (
-                <p className="mt-0.5 pl-5 text-[10.5px] text-[#64748B] leading-snug">{followUpNote(f)}</p>
+                <p className="mt-0.5 pl-5 text-[11px] text-[#94A3B8] leading-snug">{followUpNote(f)}</p>
               )}
             </li>
           ))}
