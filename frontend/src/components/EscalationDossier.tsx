@@ -78,7 +78,7 @@ export function EscalationDossier({
         <span className="font-mono text-[11px] text-[#94A3B8] tabular-nums">{openCount} open</span>
       </div>
 
-      <div className="ops-scroll overflow-y-auto flex-1 p-2.5 flex flex-col gap-2.5">
+      <div className="ops-scroll overflow-y-auto flex-1 p-2.5 lg:pb-20 flex flex-col gap-2.5">
         {ordered.length === 0 ? (
           <div className="h-full flex flex-col items-center justify-center text-center px-5 py-6">
             <ShieldCheck className="h-6 w-6 text-[#10B981] mb-2" />
