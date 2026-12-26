@@ -161,44 +161,51 @@ Details, data model, follow-up schedule and escalation rules: [docs/BLUEPRINT.md
 * Razorpay webhooks are HMAC-verified and applied once per event id.
 * Live sends and CRM writes only reach allowlisted phones. PII is masked in evidence packs.
 
-## Honest status
+## Honest status (updated 26 Dec 2026)
 
-* **Kipps workspace read-only audit (23 Dec 2026, zero credits):** `Invoke-KippsSetup.ps1 -Audit`
-  confirmed valid API key (`HTTP 200`), **12/12** custom fields, **23/23** tags, and **1** live
-  contact (verified live upsert with `KIPPS_CRM_MODE=live`, masked `+91****5825`, `HTTP 200` /
-  `SYNCED`, all 12 fields and state tags written).
-* **Meta WhatsApp profile (approved, no `131037` warning):** on 23 Dec 2026, the WhatsApp
-  Profile check showed display name `Vikas sharma` **approved**, account mode `LIVE`, quality
-  `GREEN`, WABA review `APPROVED`, and messaging limit `TIER_250`, with no `131037` warning.
-  Earlier Callback Desk tests on 20 Dec 2026 hit error `131037` before display-name approval;
-  those historical logs stay untouched in `docs/legacy_callback_desk_README.md` and
-  `KavachWA-evidence.html`.
-* **What mock settings actually control:** `KIPPS_CRM_MODE=mock` (the demo default) controls
-  **Contacts API sync only** — it records the exact contact upsert payloads locally instead of
-  calling Kipps. Outbound **WhatsApp/workflow and Voice AI triggers** are controlled separately
-  by `KIPPS_API_KEY`, `KIPPS_WORKFLOW_*_URL`, and `KIPPS_SEND_ALLOWLIST` (all blank by default
-  in the demo, so `trigger_workflow` returns `mock_skipped`). The uploaded demo video was
-  recorded before the 23 Dec 2026 display-name approval check.
-* **Live Kipps templates, agents, workflows, and voicebots (23 Dec 2026):**
-  * **Templates (10 submitted, all `PENDING`, `rejected_reason: NONE`):** 9 are classified
-    **`UTILITY`**, while `kavachwa_cod_verify_v1` (English) matches `whatsapp_templates.json`
-    verbatim yet was reclassified by Meta as **`MARKETING`** (₹0.8631 vs ₹0.115 in India —
-    flagged for recategorization or wording revision before scaling).
-  * **WhatsApp agent:** 1 agent exists (`Callback Desk`, `template_count: 10`), not yet
-    configured with KavachWA's 7 API functions and prompt.
-  * **Workflow campaigns:** **0** created in Kipps yet (`KIPPS_WORKFLOW_*_URL` blank).
-  * **Voice AI:** 1 bot exists (`KavachWA Hinglish Support`); previously rehearsed on the legacy
-    21 Dec 2026 Callback Desk one-use local receiver (`KV-VOICE-02`), not yet verified against
-    KavachWA's hosted `/api/v1/webhooks/kipps-voice-complete` endpoint.
-  * Live outbound WhatsApp message delivery, live AI agent tool calls, live workflow triggers,
-    and live KavachWA voice calls have not yet been verified end-to-end against the approved
-    number.
-* **Live Render demo check (23 Dec 2026):** `kavachwa-frontend.onrender.com` returned `HTTP 200`;
-  `kavachwa-backend.onrender.com/api/v1/health` returned `HTTP 200` (`mock` mode, scheduler on),
-  and `/api/v1/dashboard/kipps-status` confirmed `api_key_configured: false`, `crm_mode: "mock"`,
-  all 6 workflows `false`, `send_allowlist_size: 0`, and `tool_secret_required: true`.
-* Razorpay and Shiprocket run in mock mode by default. Vision AI and voice-note transcription
-  are Kipps features; the simulator supplies their outputs and calls the same tool code.
+* **Kipps workspace & live wiring (26 Dec 2026):**
+  * **Contacts API:** Read-only audit confirmed valid API key (`HTTP 200`), **12/12** custom fields,
+    **23/23** tags, and **1** live contact (verified live upsert with `KIPPS_CRM_MODE=live`,
+    masked `+91****5825`, `HTTP 200` / `SYNCED`).
+  * **Templates (10/10 Meta-approved, 24 Dec 2026):** Meta approved all 10 templates (English,
+    Hindi, Tamil, Telugu). `kavachwa_cod_verify_v1` (English) was reclassified to `MARKETING`
+    before approval; PR #1 updated the repo copy to stricter `UTILITY`-safe wording for optional
+    resubmission (`₹0.115` utility vs `₹0.8631` marketing in India).
+  * **Voice AI (`KavachWA Hinglish Support`):** Updated with valid Kipps `kavach_*` contact
+    placeholders, tuned (`interrupt_min_words: 2`, `silence_prompt_delay: 8 s`, `max_duration: 90 s`),
+    **6/6** custom API Functions wired with live `X-KavachWA-Secret` header matching Render, and
+    post-call `webhook_url` wired to `/api/v1/webhooks/kipps-voice-complete?secret=<url-encoded>`
+    (added in PR #2 because Kipps Speech Settings accepts a plain URL with no header field).
+    **No phone number is connected yet** (`+91 — India` costs `500 credits/month` on Kipps).
+  * **Web chat testbed (`KavachWA Web Support`):** Rebuilt from the default chat agent with
+    KavachWA COD/NDR/UPI prompt, dark emerald styling, **6/6** API Functions wired with live
+    `X-KavachWA-Secret`, and embedded in `frontend/index.html` (`Closed` on load) as an interactive
+    **buyer chat testbed** alongside the merchant control tower (overlap and theme fixed in PR #3).
+    Tested cleanly in Kipps preview.
+  * **WhatsApp agent & workflows:** `Callback Desk` (`template_count: 10`, display name approved,
+    quality `GREEN`, `TIER_250`) does not yet have KavachWA's 7 API functions/prompt or workflow
+    campaigns wired (**0** workflow campaigns exist). Live outbound WhatsApp sends and live PSTN
+    voice calls have not yet been executed end-to-end.
+  * **Kipps plan & credits (26 Dec 2026):** Workspace `Personal-1578` is on the **Free** plan
+    (`1` Knowledge Base allowed vs `2` leftover Kipps Flowers demo KBs after deleting the empty
+    one), and `available_credits` dropped from `988.14` to **`0.00`** with `0.00` spent today
+    (emailed `tech@kipps.ai` to clarify/restore).
+* **Live Render demo & CI (26 Dec 2026):**
+  * [PR #1](https://github.com/vikassharma270907-alt/kavachwa/pull/1),
+    [PR #2](https://github.com/vikassharma270907-alt/kavachwa/pull/2), and
+    [PR #3](https://github.com/vikassharma270907-alt/kavachwa/pull/3) all passed 4/4 GitHub Actions
+    checks (`backend`, `frontend`, `docker`, `GitGuardian`) and are merged into `main`.
+  * `kavachwa-frontend.onrender.com` and `kavachwa-backend.onrender.com` are live on Render's
+    free tier (`crm_mode: "mock"`, `api_key_configured: false`, `0/6` workflow URLs,
+    `tool_secret_required: true`). Live auth checks confirmed `401` on missing/wrong voice webhook
+    secrets and query tokens on `/api/v1/tools/*`, and `200` on valid header and URL-encoded
+    `?secret=` auth.
+  * Free-tier Render uses ephemeral SQLite (resets on restart/redeploy) and sleeps after ~15 min
+    idle; use Postgres with a persistent disk for production (see [docs/BLUEPRINT.md](docs/BLUEPRINT.md)).
+* **What mock settings control:** `KIPPS_CRM_MODE=mock` controls Contacts API sync only; outbound
+  workflow/voice triggers are gated separately by `KIPPS_API_KEY`, `KIPPS_WORKFLOW_*_URL`, and
+  `KIPPS_SEND_ALLOWLIST`. Razorpay, Shiprocket, Vision AI, and voice-note transcription run in mock
+  mode by default. The demo video was recorded before the 23 Dec display-name approval check.
 * Savings are split into realized (₹215 on a pre-dispatch cancel or a delivery after an NDR
   rescue) and expected (UPI conversions at ₹215 × the tier's return risk minus 2.5%).
 
