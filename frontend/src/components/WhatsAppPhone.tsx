@@ -59,7 +59,7 @@ function CallLogPreview() {
   ];
   return (
     <div className="w-full max-w-[224px] rounded-md bg-[#111B21] p-2 flex flex-col gap-1">
-      <div className="text-[10px] text-[#8696A0]">Recents · Today</div>
+      <div className="text-[11px] text-[#8696A0]">Recents · Today</div>
       {rows.map(([name, time, kind]) => (
         <div key={name} className="flex items-center justify-between text-[11px] text-[#E9EDEF]">
           <span className="flex items-center gap-1.5">
@@ -84,7 +84,7 @@ function Bubble({ m, demoAudioAvailable }: { m: ConversationMessageRecord; demoA
     return (
       <div className="flex justify-center">
         <div
-          className="max-w-[85%] rounded-lg px-3 py-2 text-center text-[11.5px] leading-snug"
+          className="max-w-[85%] rounded-lg px-3 py-2 text-center text-xs leading-snug"
           style={{ background: WA.notice, color: WA.noticeText }}
         >
           <UserRound className="inline h-3.5 w-3.5 mr-1 -mt-0.5" />
@@ -101,7 +101,7 @@ function Bubble({ m, demoAudioAvailable }: { m: ConversationMessageRecord; demoA
     );
     return (
       <div className="flex justify-center">
-        <div className="w-[86%] rounded-lg px-3 py-2 text-[11.5px]" style={{ background: WA.notice, color: WA.text }}>
+        <div className="w-[86%] rounded-lg px-3 py-2 text-xs" style={{ background: WA.notice, color: WA.text }}>
           <div className="flex items-center gap-1.5 font-medium" style={{ color: '#5EEAD4' }}>
             <Phone className="h-3.5 w-3.5" />
             {m.direction === 'OUTBOUND' ? 'Voice AI is calling…' : 'Voice AI call ended'}
@@ -129,7 +129,7 @@ function Bubble({ m, demoAudioAvailable }: { m: ConversationMessageRecord; demoA
     <div className={`flex ${align}`}>
       <div className="max-w-[82%] flex flex-col gap-[2px]">
         {m.kind === 'template' && typeof meta.template_name === 'string' && (
-          <span className="text-[9.5px] font-mono px-1" style={{ color: WA.meta }}>
+          <span className="text-[11px] font-mono px-1" style={{ color: WA.meta }}>
             Utility template · {meta.template_name as string}
           </span>
         )}
@@ -151,21 +151,21 @@ function Bubble({ m, demoAudioAvailable }: { m: ConversationMessageRecord; demoA
                 </span>
                 <Play className="h-3.5 w-3.5 text-[#E9EDEF] shrink-0" />
                 <Waveform />
-                <span className="text-[10.5px] tabular-nums" style={{ color: WA.meta }}>
+                <span className="text-[11px] tabular-nums" style={{ color: WA.meta }}>
                   0:{String(Number(meta.duration_seconds ?? 6)).padStart(2, '0')}
                 </span>
               </div>
-              <p className="text-[11px] italic leading-snug" style={{ color: '#D1D7DB' }}>
+              <p className="border-l-2 border-[#00A884]/50 pl-2 text-[11px] leading-snug" style={{ color: '#D1D7DB' }}>
                 “{m.body}”
               </p>
-              <span className="text-[9.5px]" style={{ color: WA.meta }}>
+              <span className="text-[11px]" style={{ color: WA.meta }}>
                 Transcribed by Kipps voice notes
               </span>
             </div>
           ) : m.kind === 'image' ? (
             <div className="flex flex-col gap-1 py-0.5">
               <CallLogPreview />
-              <span className="flex items-center gap-1 text-[10.5px]" style={{ color: WA.meta }}>
+              <span className="flex items-center gap-1 text-[11px]" style={{ color: WA.meta }}>
                 <ImageIcon className="h-3 w-3" />
                 {m.body}
               </span>
@@ -175,12 +175,12 @@ function Bubble({ m, demoAudioAvailable }: { m: ConversationMessageRecord; demoA
               <p className="text-[12.5px] leading-snug">{m.body}</p>
               <div className="rounded-md bg-[#111B21] p-2 flex items-center justify-between gap-2">
                 <div>
-                  <div className="text-[10px]" style={{ color: WA.meta }}>
+                  <div className="text-[11px]" style={{ color: WA.meta }}>
                     Razorpay · UPI
                   </div>
                   <div className="text-[13px] font-semibold tabular-nums">
                     ₹{Number(meta.payable_amount_inr ?? 0).toLocaleString('en-IN')}{' '}
-                    <span className="text-[10.5px] line-through font-normal" style={{ color: WA.meta }}>
+                    <span className="text-[11px] line-through font-normal" style={{ color: WA.meta }}>
                       ₹{Number(meta.original_amount_inr ?? 0).toLocaleString('en-IN')}
                     </span>
                   </div>
@@ -196,11 +196,11 @@ function Bubble({ m, demoAudioAvailable }: { m: ConversationMessageRecord; demoA
           )}
 
           {m.kind === 'template' && typeof meta.footer === 'string' && (
-            <div className="text-[10px] mt-0.5" style={{ color: WA.meta }}>
+            <div className="text-[11px] mt-0.5" style={{ color: WA.meta }}>
               {meta.footer as string}
             </div>
           )}
-          <div className="flex items-center justify-end gap-1 text-[9.5px] mt-0.5 tabular-nums" style={{ color: WA.meta }}>
+          <div className="flex items-center justify-end gap-1 text-[11px] mt-0.5 tabular-nums" style={{ color: WA.meta }}>
             {time}
             {fromBuyer && <CheckCheck className="h-3 w-3" style={{ color: WA.link }} aria-label="Read" />}
           </div>
@@ -253,12 +253,12 @@ export function WhatsAppPhone({ order, messages, demoAudioAvailable = false }: W
           </div>
           <div className="min-w-0 flex-1">
             <div className="text-[13px] font-medium text-[#E9EDEF] leading-tight">KavachWA Store</div>
-            <div className="text-[10.5px] leading-tight" style={{ color: WA.meta }}>
+            <div className="text-[11px] leading-tight" style={{ color: WA.meta }}>
               Business account{order ? ` · ${order.customer_name}` : ''}
             </div>
           </div>
           {order && (
-            <span className="font-mono text-[10px] text-[#8696A0] tabular-nums shrink-0">{order.id}</span>
+            <span className="font-mono text-[11px] text-[#8696A0] tabular-nums shrink-0">{order.id}</span>
           )}
         </div>
 

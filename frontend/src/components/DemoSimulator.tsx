@@ -122,7 +122,7 @@ export function DemoSimulator({ orders, activeAction, demoRunning, onTrigger, on
         <div className="ops-scroll overflow-y-auto max-h-[320px] lg:max-h-none lg:min-h-0 flex flex-col gap-2.5 pr-0.5">
           {GROUPS.map((group) => (
             <div key={group.title} className="flex flex-col gap-1">
-              <h3 className="text-[11px] font-medium text-[#64748B] px-0.5">{group.title}</h3>
+              <h3 className="text-[11px] font-medium text-[#94A3B8] px-0.5">{group.title}</h3>
               {group.buttons.map((btn) => {
                 const Icon = btn.icon;
                 const running = activeAction === btn.key;
@@ -139,7 +139,7 @@ export function DemoSimulator({ orders, activeAction, demoRunning, onTrigger, on
                     ) : (
                       <Icon className={`h-3.5 w-3.5 shrink-0 ${btn.tone}`} strokeWidth={1.9} />
                     )}
-                    <span className="text-[11.5px] font-medium text-[#E2E8F0] truncate">{btn.label}</span>
+                    <span className="text-xs font-medium text-[#E2E8F0] truncate">{btn.label}</span>
                   </button>
                 );
               })}
@@ -155,7 +155,7 @@ export function DemoSimulator({ orders, activeAction, demoRunning, onTrigger, on
         </div>
         <div className="ops-scroll overflow-y-auto flex-1 p-2 flex flex-col gap-1.5">
           {orders.length === 0 ? (
-            <p className="m-auto px-3 text-center text-[11.5px] text-[#64748B]">
+            <p className="m-auto px-3 text-center text-xs text-[#94A3B8]">
               Click <span className="text-[#10B981]">Run full demo</span> to stream a live COD and NDR story.
             </p>
           ) : (
@@ -170,25 +170,25 @@ export function DemoSimulator({ orders, activeAction, demoRunning, onTrigger, on
                   className="text-left rounded-lg border border-borderSubtle bg-[#0F172A]/75 hover:bg-[#162033] px-2.5 py-1.5 flex flex-col gap-1 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#38BDF8]"
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-mono text-[11.5px] font-semibold text-[#F8FAFC] truncate">{order.id}</span>
-                    <span className="font-mono text-[11.5px] text-[#E2E8F0] tabular-nums shrink-0">{formatInr(order.cod_amount_inr)}</span>
+                    <span className="font-mono text-xs font-semibold text-[#F8FAFC] truncate">{order.id}</span>
+                    <span className="font-mono text-xs text-[#E2E8F0] tabular-nums shrink-0">{formatInr(order.cod_amount_inr)}</span>
                   </div>
                   <div className="flex items-center justify-between gap-1.5 flex-wrap">
-                    <span className={`inline-flex items-center rounded border px-1.5 py-0.5 text-[10px] font-medium leading-none ${statusStyle.classes}`}>
+                    <span className={`inline-flex items-center rounded border px-1.5 py-0.5 text-[11px] font-medium leading-none ${statusStyle.classes}`}>
                       {statusStyle.label}
                     </span>
                     <span className="flex items-center gap-1">
                       {hasDuplicateFlag(order.risk_reasons_json) && (
-                        <span className="rounded border border-[#F43F5E]/35 bg-[#F43F5E]/15 px-1.5 py-0.5 text-[9.5px] font-mono text-[#FB7185] leading-none">
+                        <span className="rounded border border-[#F43F5E]/35 bg-[#F43F5E]/15 px-1.5 py-0.5 text-[11px] font-mono text-[#FB7185] leading-none">
                           DUP
                         </span>
                       )}
                       {order.opted_out && (
-                        <span className="rounded border border-borderSubtle px-1.5 py-0.5 text-[9.5px] font-mono text-[#94A3B8] leading-none">
+                        <span className="rounded border border-borderSubtle px-1.5 py-0.5 text-[11px] font-mono text-[#94A3B8] leading-none">
                           STOP
                         </span>
                       )}
-                      <span className={`rounded border px-1.5 py-0.5 text-[10px] font-mono tabular-nums leading-none ${getRiskTierStyle(order.rto_risk_tier)}`}>
+                      <span className={`rounded border px-1.5 py-0.5 text-[11px] font-mono tabular-nums leading-none ${getRiskTierStyle(order.rto_risk_tier)}`}>
                         {order.rto_risk_score} {order.rto_risk_tier}
                       </span>
                     </span>

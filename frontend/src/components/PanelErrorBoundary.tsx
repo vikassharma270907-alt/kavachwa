@@ -29,11 +29,11 @@ export class PanelErrorBoundary extends Component<PanelErrorBoundaryProps, Panel
     return (
       <div role="alert" className="h-full rounded-xl border border-[#F43F5E]/30 bg-[#111827] p-4 flex flex-col gap-2">
         <p className="text-[13px] font-semibold text-[#FDA4AF]">{this.props.name} could not render</p>
-        <p className="text-[11.5px] text-[#94A3B8] font-mono break-words">{this.state.error.message}</p>
+        <p className="text-xs text-[#94A3B8] font-mono break-words">{this.state.error.message}</p>
         <button
           type="button"
           onClick={this.reset}
-          className="self-start rounded-md border border-borderSubtle bg-[#162033] px-2.5 py-1 text-[11.5px] text-[#E2E8F0] hover:bg-[#1E293B] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#38BDF8]"
+          className="self-start rounded-md border border-borderSubtle bg-[#162033] px-2.5 py-1 text-xs text-[#E2E8F0] hover:bg-[#1E293B] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#38BDF8]"
         >
           Try again
         </button>

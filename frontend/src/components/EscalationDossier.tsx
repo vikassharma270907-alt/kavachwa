@@ -83,7 +83,7 @@ export function EscalationDossier({
           <div className="h-full flex flex-col items-center justify-center text-center px-5 py-6">
             <ShieldCheck className="h-6 w-6 text-[#10B981] mb-2" />
             <p className="text-[12px] font-medium text-[#E2E8F0]">No escalations</p>
-            <p className="text-[11px] text-[#64748B] mt-1 leading-relaxed">
+            <p className="text-[11px] text-[#94A3B8] mt-1 leading-relaxed">
               Repeat fake-attempt disputes, missing proof, post-dispatch pincode changes, legal threats and
               human requests land here with a full brief.
             </p>
@@ -112,14 +112,14 @@ export function EscalationDossier({
               <article key={esc.id} className="rounded-lg border border-borderSubtle bg-[#0F172A]/90 p-3 flex flex-col gap-2">
                 <div className="flex items-start justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <span className={`rounded border px-1.5 py-0.5 text-[10px] font-mono font-semibold ${PRIORITY_STYLE[priority] ?? PRIORITY_STYLE.P3}`}>
+                    <span className={`rounded border px-1.5 py-0.5 text-[11px] font-mono font-semibold ${PRIORITY_STYLE[priority] ?? PRIORITY_STYLE.P3}`}>
                       {priority}
                     </span>
-                    <span className="rounded border border-borderSubtle bg-[#162033] px-1.5 py-0.5 text-[10px] font-mono text-[#E2E8F0]">
+                    <span className="rounded border border-borderSubtle bg-[#162033] px-1.5 py-0.5 text-[11px] font-mono text-[#E2E8F0]">
                       ESC-{esc.id} · {esc.trigger_category}
                     </span>
                     <span
-                      className={`rounded border px-1.5 py-0.5 text-[10px] font-mono ${
+                      className={`rounded border px-1.5 py-0.5 text-[11px] font-mono ${
                         isOpen ? 'border-[#F59E0B]/35 text-[#FBBF24]' : 'border-[#10B981]/30 text-[#34D399]'
                       }`}
                     >
@@ -128,7 +128,7 @@ export function EscalationDossier({
                         : `Resolved · ${(esc.resolution_action ?? '').toLowerCase().replace(/_/g, ' ')}`}
                     </span>
                   </div>
-                  <span className="font-mono text-[10px] text-[#64748B] tabular-nums shrink-0">{formatTime(esc.created_at)}</span>
+                  <span className="font-mono text-[11px] text-[#94A3B8] tabular-nums shrink-0">{formatTime(esc.created_at)}</span>
                 </div>
 
                 <div className="flex items-center justify-between gap-2 text-[11px] font-mono">
@@ -141,7 +141,7 @@ export function EscalationDossier({
                   )}
                 </div>
 
-                <p className="text-[11.5px] leading-relaxed text-[#CBD5E1]">{esc.summary_dossier}</p>
+                <p className="text-xs leading-relaxed text-[#CBD5E1]">{esc.summary_dossier}</p>
 
                 {brief.ai_actions_taken && brief.ai_actions_taken.length > 0 && (
                   <div className="rounded-md border border-borderSubtle bg-[#111827] px-2.5 py-2">
@@ -151,7 +151,7 @@ export function EscalationDossier({
                     </div>
                     <ul className="mt-1 flex flex-wrap gap-1">
                       {brief.ai_actions_taken.map((a, idx) => (
-                        <li key={`${idx}-${a}`} className="rounded bg-[#162033] px-1.5 py-0.5 text-[10.5px] text-[#E2E8F0]">
+                        <li key={`${idx}-${a}`} className="rounded bg-[#162033] px-1.5 py-0.5 text-[11px] text-[#E2E8F0]">
                           {a}
                         </li>
                       ))}
@@ -167,7 +167,7 @@ export function EscalationDossier({
                     </div>
                     {ndr?.proof_summary && <p className="text-[11px] leading-relaxed text-[#E2E8F0]">{ndr.proof_summary}</p>}
                     {ndr?.dispute_ticket_id && (
-                      <p className="flex items-center gap-1 text-[10.5px] font-mono text-[#94A3B8] flex-wrap">
+                      <p className="flex items-center gap-1 text-[11px] font-mono text-[#94A3B8] flex-wrap">
                         <FileCheck2 className="h-3 w-3 text-[#F59E0B] shrink-0" />
                         {[
                           ndr.dispute_ticket_id,
@@ -189,7 +189,7 @@ export function EscalationDossier({
                       Voice AI call
                     </div>
                     {audioUrl && <audio controls preload="metadata" src={audioUrl} className="ops-audio w-full h-8" />}
-                    {transcript && <p className="text-[11px] leading-relaxed text-[#CBD5E1] italic">“{transcript}”</p>}
+                    {transcript && <p className="border-l-2 border-[#2DD4BF]/40 pl-2.5 text-[11px] leading-relaxed text-[#CBD5E1]">“{transcript}”</p>}
                   </div>
                 )}
 
@@ -234,7 +234,7 @@ export function EscalationDossier({
                   href={safeExternalUrl(kippsInboxUrl)}
                   target="_blank"
                   rel="noreferrer"
-                  className="w-full inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#38BDF8]/35 bg-[#38BDF8]/10 hover:bg-[#38BDF8]/20 text-[#7DD3FC] font-medium text-[11.5px] py-1.5 px-3 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#38BDF8]"
+                  className="w-full inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#38BDF8]/35 bg-[#38BDF8]/10 hover:bg-[#38BDF8]/20 text-[#7DD3FC] font-medium text-xs py-1.5 px-3 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#38BDF8]"
                 >
                   Open in Kipps Inbox
                   <ExternalLink className="h-3.5 w-3.5" />

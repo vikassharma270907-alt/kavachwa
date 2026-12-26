@@ -135,14 +135,14 @@ export function AdminTokenModal({
           {displayedError && (
             <div
               role="alert"
-              className="rounded-lg border border-[#F43F5E]/35 bg-[#1F1218] px-3 py-2 text-[11.5px] text-[#FDA4AF]"
+              className="rounded-lg border border-[#F43F5E]/35 bg-[#1F1218] px-3 py-2 text-xs text-[#FDA4AF]"
             >
               {displayedError}
             </div>
           )}
 
           <div className="flex flex-col gap-1.5">
-            <label htmlFor="admin-token-input" className="text-[11.5px] font-medium text-[#E2E8F0]">
+            <label htmlFor="admin-token-input" className="text-xs font-medium text-[#E2E8F0]">
               X-Admin-Token
             </label>
             <div className="relative flex items-center">
@@ -158,7 +158,7 @@ export function AdminTokenModal({
                 autoComplete="off"
                 spellCheck={false}
                 placeholder={hasToken ? 'Enter a new token to replace the saved one' : 'Paste operator token'}
-                className="w-full rounded-lg border border-borderSubtle bg-[#0F172A] px-3 py-2 pr-9 text-[12px] font-mono text-[#F8FAFC] placeholder:text-[#64748B] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#38BDF8]"
+                className="w-full rounded-lg border border-borderSubtle bg-[#0F172A] px-3 py-2 pr-9 text-[12px] font-mono text-[#F8FAFC] placeholder:text-[#94A3B8] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#38BDF8]"
               />
               <button
                 type="button"
@@ -169,7 +169,7 @@ export function AdminTokenModal({
                 {showValue ? <EyeOff className="h-3.5 w-3.5" aria-hidden="true" /> : <Eye className="h-3.5 w-3.5" aria-hidden="true" />}
               </button>
             </div>
-            <p className="text-[11px] text-[#64748B]">
+            <p className="text-[11px] text-[#94A3B8]">
               Stored only in this browser tab’s <code className="font-mono text-[#94A3B8]">sessionStorage</code> (or memory) — never bundled into the build.
             </p>
           </div>
@@ -180,7 +180,7 @@ export function AdminTokenModal({
                 <button
                   type="button"
                   onClick={onClear}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#F43F5E]/35 bg-[#F43F5E]/10 hover:bg-[#F43F5E]/20 px-2.5 py-1.5 text-[11.5px] font-medium text-[#FDA4AF] transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#38BDF8]"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#F43F5E]/35 bg-[#F43F5E]/10 hover:bg-[#F43F5E]/20 px-2.5 py-1.5 text-xs font-medium text-[#FDA4AF] transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#38BDF8]"
                 >
                   <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                   Clear token
@@ -191,13 +191,13 @@ export function AdminTokenModal({
               <button
                 type="button"
                 onClick={onClose}
-                className="rounded-lg border border-borderSubtle bg-[#162033] hover:bg-[#1E293B] px-3 py-1.5 text-[11.5px] font-medium text-[#CBD5E1] transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#38BDF8]"
+                className="rounded-lg border border-borderSubtle bg-[#162033] hover:bg-[#1E293B] px-3 py-1.5 text-xs font-medium text-[#CBD5E1] transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#38BDF8]"
               >
                 Cancel
               </button>
               <button
                 type="submit"
-                className="rounded-lg bg-[#10B981] hover:bg-[#059669] px-3.5 py-1.5 text-[11.5px] font-semibold text-[#052E16] transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#F8FAFC]"
+                className="rounded-lg bg-[#10B981] hover:bg-[#059669] px-3.5 py-1.5 text-xs font-semibold text-[#052E16] transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#F8FAFC]"
               >
                 {pendingLabel ? 'Save & retry' : 'Save token'}
               </button>

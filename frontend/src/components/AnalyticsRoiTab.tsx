@@ -99,7 +99,7 @@ function Slider({
         onChange={(e) => onChange(Number(e.target.value))}
         className="ops-slider bg-[#1E293B]"
       />
-      <div className="flex justify-between text-[10px] font-mono text-[#64748B] mt-1 tabular-nums">
+      <div className="flex justify-between text-[11px] font-mono text-[#94A3B8] mt-1 tabular-nums">
         <span>{minLabel}</span>
         <span>{maxLabel}</span>
       </div>
@@ -201,7 +201,7 @@ export function AnalyticsRoiTab({
               <p className="mt-1 font-mono text-xl font-semibold text-[#10B981] tabular-nums">
                 {formatInr(kpis.avoidable_freight_saved_inr)}
               </p>
-              <p className="mt-1 text-[10.5px] text-[#64748B] leading-snug">
+              <p className="mt-1 text-[11px] text-[#94A3B8] leading-snug">
                 ₹215 per pre-dispatch cancel and per delivery after an NDR rescue
               </p>
             </div>
@@ -210,7 +210,7 @@ export function AnalyticsRoiTab({
               <p className="mt-1 font-mono text-xl font-semibold text-[#38BDF8] tabular-nums">
                 {formatInr(kpis.expected_freight_protected_inr)}
               </p>
-              <p className="mt-1 text-[10.5px] text-[#64748B] leading-snug">
+              <p className="mt-1 text-[11px] text-[#94A3B8] leading-snug">
                 ₹215 × (COD return risk of the tier − 2.5% prepaid risk)
               </p>
             </div>
@@ -238,7 +238,7 @@ export function AnalyticsRoiTab({
                 <MapPin className="h-4 w-4 text-[#F59E0B]" aria-hidden="true" />
                 <h2 className="text-sm font-semibold text-[#F8FAFC]">Pincode risk</h2>
               </div>
-              <p className="text-[11.5px] text-[#94A3B8] mt-0.5">
+              <p className="text-xs text-[#94A3B8] mt-0.5">
                 {hasLiveData
                   ? 'Average risk score of the COD orders screened in this session.'
                   : 'No orders screened yet. Showing illustrative reference corridors.'}
@@ -256,7 +256,7 @@ export function AnalyticsRoiTab({
           </div>
 
           {rows.length === 0 ? (
-            <div className="rounded-lg border border-dashed border-borderSubtle py-10 text-center text-xs text-[#64748B]">
+            <div className="rounded-lg border border-dashed border-borderSubtle py-10 text-center text-xs text-[#94A3B8]">
               Run the full demo from the control tower to fill this panel.
             </div>
           ) : (
@@ -267,12 +267,12 @@ export function AnalyticsRoiTab({
                   <div key={row.prefix} className="rounded-lg border border-borderSubtle bg-[#0F172A]/80 px-3 py-2">
                     <div className="flex items-center justify-between gap-2 text-xs">
                       <div className="flex items-center gap-2 min-w-0">
-                        <span className="font-mono font-semibold text-[#F8FAFC] bg-[#162033] border border-borderSubtle rounded px-1.5 py-0.5 text-[10.5px]">
+                        <span className="font-mono font-semibold text-[#F8FAFC] bg-[#162033] border border-borderSubtle rounded px-1.5 py-0.5 text-[11px]">
                           {row.prefix}xxxx
                         </span>
                         <span className="text-[#CBD5E1] truncate">{row.region}</span>
                         {row.is_high_risk_prefix && (
-                          <span className="rounded border border-[#F43F5E]/30 bg-[#F43F5E]/12 px-1.5 py-0.5 text-[10px] text-[#FB7185] shrink-0">
+                          <span className="rounded border border-[#F43F5E]/30 bg-[#F43F5E]/12 px-1.5 py-0.5 text-[11px] text-[#FB7185] shrink-0">
                             High-return corridor
                           </span>
                         )}
@@ -284,7 +284,7 @@ export function AnalyticsRoiTab({
                     <div className="mt-2">
                       <Bar fraction={row.avg_risk / 100} color={tone.bar} />
                     </div>
-                    <div className="mt-1.5 flex items-center justify-between text-[10.5px] font-mono text-[#64748B] tabular-nums">
+                    <div className="mt-1.5 flex items-center justify-between text-[11px] font-mono text-[#94A3B8] tabular-nums">
                       <span>
                         {row.orders} {row.orders === 1 ? 'order' : 'orders'}
                       </span>
@@ -305,7 +305,7 @@ export function AnalyticsRoiTab({
               <Lock className="h-4 w-4 text-[#38BDF8]" aria-hidden="true" />
               <h2 className="text-sm font-semibold text-[#F8FAFC]">Guardrails enforced in code</h2>
             </div>
-            <span className="rounded-full border border-[#10B981]/30 bg-[#10B981]/12 px-2 py-0.5 text-[10.5px] text-[#34D399]">
+            <span className="rounded-md border border-[#10B981]/30 bg-[#10B981]/12 px-2 py-0.5 text-[11px] text-[#34D399]">
               {guardrails?.dpdp_masking_enabled === false ? 'PII masking off' : 'PII masking on'}
             </span>
           </div>
@@ -325,7 +325,7 @@ export function AnalyticsRoiTab({
               </div>
             ))}
           </div>
-          <p className="text-[10.5px] text-[#64748B]">
+          <p className="text-[11px] text-[#94A3B8]">
             UPI discount capped at ₹{guardrails?.discount_cap_inr ?? 150}, below the ₹
             {guardrails?.rto_direct_loss_inr ?? RTO_DIRECT_LOSS_INR} cost of a return. Sunday reattempts move to Monday.
           </p>
@@ -342,7 +342,7 @@ export function AnalyticsRoiTab({
               <Calculator className="h-4 w-4 text-[#38BDF8]" aria-hidden="true" />
               <h2 className="text-sm font-semibold text-[#F8FAFC]">Merchant ROI model</h2>
             </div>
-            <p className="text-[11.5px] text-[#94A3B8] mt-0.5">
+            <p className="text-xs text-[#94A3B8] mt-0.5">
               A model, not a measurement. Change the assumptions to match your store.
             </p>
           </div>
@@ -400,20 +400,20 @@ export function AnalyticsRoiTab({
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div className="rounded-xl border border-[#10B981]/30 bg-[#10B981]/10 p-3.5">
-            <p className="text-[11.5px] font-medium text-[#6EE7B7]">Net direct cash, per month</p>
+            <p className="text-xs font-medium text-[#6EE7B7]">Net direct cash, per month</p>
             <p className="mt-1.5 text-3xl font-semibold text-[#10B981] font-mono tabular-nums leading-none">
               {formatInrLakhs(economics.netDirect)}
             </p>
-            <p className="mt-1.5 text-[10.5px] text-[#94A3B8] font-mono tabular-nums">
+            <p className="mt-1.5 text-[11px] text-[#94A3B8] font-mono tabular-nums">
               freight saved + calls avoided − discounts − messaging
             </p>
           </div>
           <div className="rounded-xl border border-[#38BDF8]/30 bg-[#38BDF8]/10 p-3.5">
-            <p className="text-[11.5px] font-medium text-[#7DD3FC]">Net CAC-adjusted margin, per month</p>
+            <p className="text-xs font-medium text-[#7DD3FC]">Net CAC-adjusted margin, per month</p>
             <p className="mt-1.5 text-3xl font-semibold text-[#38BDF8] font-mono tabular-nums leading-none">
               {formatInrLakhs(economics.netCacAdjusted)}
             </p>
-            <p className="mt-1.5 text-[10.5px] text-[#94A3B8] font-mono tabular-nums">
+            <p className="mt-1.5 text-[11px] text-[#94A3B8] font-mono tabular-nums">
               ₹695 per avoided return − discounts − messaging
             </p>
           </div>
@@ -431,7 +431,7 @@ export function AnalyticsRoiTab({
             <div key={label} className="rounded-lg border border-borderSubtle bg-[#0F172A]/80 p-2.5">
               <p className="text-[11px] text-[#94A3B8]">{label}</p>
               <p className={`mt-1 font-mono text-base font-semibold tabular-nums ${tone}`}>{value}</p>
-              <p className="text-[10px] font-mono text-[#64748B] tabular-nums leading-snug">{note}</p>
+              <p className="text-[11px] font-mono text-[#94A3B8] tabular-nums leading-snug">{note}</p>
             </div>
           ))}
         </div>

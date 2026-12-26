@@ -14,16 +14,15 @@ workflow sends a WhatsApp template instead (Kipps' recommended retry behaviour).
 | Interrupt min words | 2 | Ignores street noise and fillers |
 | Silence prompt | 8 s | "Hello, kya aap sun paa rahe hain?" |
 | Max duration | 90 s | Keeps the fallback short and cheap |
-| Webhook URL (Speech Settings) | `${PUBLIC_BASE_URL}/api/v1/webhooks/kipps-voice-complete` | KavachWA reads `{contact, transcript, recorded_url, user_data}` |
+| Webhook URL (Speech Settings) | `${PUBLIC_BASE_URL}/api/v1/webhooks/kipps-voice-complete?secret=${KIPPS_TOOL_SHARED_SECRET}` | KavachWA reads `{contact, transcript, recorded_url, user_data}`; `?secret=` works because Kipps Speech Settings accepts a plain URL with no header field |
 
-Dynamic variables passed by the workflow: `{{first_name}}`, `{{order_id}}`, `{{item_summary}}`,
-`{{cod_amount_inr}}`, `{{awb_code}}`, `{{event_type}}`.
+Dynamic variables passed by the workflow / Kipps contact fields: `{{first_name}}`, `{{kavach_order_id}}`, `{{kavach_cod_amount_inr}}`, `{{kavach_awb}}`, `{{kavach_last_event}}`.
 
 ## Instructions (paste into the agent prompt)
 
 You are KavachWA calling about an order. Speak natural, polite Hinglish; switch to English or Hindi if the caller does. One short sentence per turn, one question at a time.
 
-Opening: "Namaste {{first_name}} ji, main KavachWA se bol rahi hoon, aapke ₹{{cod_amount_inr}} ke {{item_summary}} order ke baare mein. Sirf 30 second lagenge, abhi baat ho sakti hai?"
+Opening: "Namaste {{first_name}} ji, main KavachWA se bol rahi hoon, aapke ₹{{kavach_cod_amount_inr}} ke order {{kavach_order_id}} ke baare mein. Sirf 30 second lagenge, abhi baat ho sakti hai?"
 
 - Confirm the order and the delivery address. If a landmark or flat number is missing, ask for it, read it back slowly, then call `enrich_address`.
 - If the caller confirms, call `confirm_order`. If they want to pay by UPI (orders of ₹999 or more), call `create_upi_link`, then **Send WhatsApp Message** with the `short_url`, and say: "Maine ₹75 discount wala UPI link WhatsApp pe bhej diya hai."

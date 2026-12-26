@@ -74,12 +74,14 @@ input[type='range'].ops-slider::-webkit-slider-thumb {
   border-radius: 9999px;
   background: #f8fafc;
   border: 2px solid #10b981;
-  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.18);
-  transition: transform 0.12s ease, box-shadow 0.12s ease;
+  transition: border-color 0.12s ease;
 }
 input[type='range'].ops-slider::-webkit-slider-thumb:hover {
-  transform: scale(1.08);
-  box-shadow: 0 0 0 5px rgba(16, 185, 129, 0.24);
+  border-color: #34d399;
+}
+input[type='range'].ops-slider:focus-visible::-webkit-slider-thumb {
+  outline: 2px solid #38bdf8;
+  outline-offset: 2px;
 }
 input[type='range'].ops-slider::-moz-range-thumb {
   width: 16px;
@@ -87,8 +89,11 @@ input[type='range'].ops-slider::-moz-range-thumb {
   border-radius: 9999px;
   background: #f8fafc;
   border: 2px solid #10b981;
-  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.18);
   cursor: pointer;
+}
+input[type='range'].ops-slider:focus-visible::-moz-range-thumb {
+  outline: 2px solid #38bdf8;
+  outline-offset: 2px;
 }
 
 /* Dark theme tweak for native HTML5 audio player */

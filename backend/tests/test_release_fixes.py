@@ -338,6 +338,8 @@ def test_voice_webhook_requires_secret_and_validates_url(client: TestClient, mon
     }
     assert client.post("/api/v1/webhooks/kipps-voice-complete", json=body).status_code == 401
     assert client.post("/api/v1/webhooks/kipps/voice-complete", json=body).status_code == 401
+    assert client.post("/api/v1/webhooks/kipps-voice-complete?secret=wrong", json=body).status_code == 401
+    assert client.post("/api/v1/tools/confirm-order?secret=voice-test-secret-value-1234", json={"order_id": oid}).status_code == 401
 
     ok = client.post(
         "/api/v1/webhooks/kipps-voice-complete",
@@ -346,6 +348,18 @@ def test_voice_webhook_requires_secret_and_validates_url(client: TestClient, mon
     )
     assert ok.status_code == 200
     assert ok.json()["recorded_url"] is None
+
+    ok_q = client.post(
+        "/api/v1/webhooks/kipps-voice-complete?secret=voice-test-secret-value-1234",
+        json={**body, "transcript": [{"role": "user", "content": "STOP"}]},
+    )
+    assert ok_q.status_code == 200
+
+    ok_t = client.post(
+        "/api/v1/webhooks/kipps/voice-complete?token=voice-test-secret-value-1234",
+        json={**body, "transcript": [{"role": "user", "content": "STOP"}]},
+    )
+    assert ok_t.status_code == 200
 
 
 def test_public_dashboard_endpoints_mask_phone_and_protect_unmasked_pack(

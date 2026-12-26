@@ -18,7 +18,7 @@ from sqlmodel import Session, select
 from app.config import is_live_mode, is_placeholder, settings
 from app.database import get_session
 from app.models import Escalation, NdrEvent, Order, UpiLink, WebhookReceipt, utcnow
-from app.routers.agent_tools import verify_tool_secret
+from app.routers.agent_tools import verify_voice_webhook_secret
 from app.routers.helpers import (
     DIRECT_RTO_LOSS_INR,
     expected_rto_saving_inr,
@@ -753,13 +753,13 @@ async def _voice_handler(request: Request, session: Session) -> dict[str, Any]:
     return await process_voice_complete(body, session)
 
 
-@router.post("/kipps-voice-complete", dependencies=[Depends(verify_tool_secret)])
+@router.post("/kipps-voice-complete", dependencies=[Depends(verify_voice_webhook_secret)])
 async def webhook_kipps_voice_complete(request: Request, session: Session = Depends(get_session)) -> dict[str, Any]:
     """Kipps Voice Agent post-call webhook (Speech Settings → Webhook URL)."""
     return await _voice_handler(request, session)
 
 
-@router.post("/kipps/voice-complete", dependencies=[Depends(verify_tool_secret)])
+@router.post("/kipps/voice-complete", dependencies=[Depends(verify_voice_webhook_secret)])
 async def webhook_kipps_voice_complete_alias(request: Request, session: Session = Depends(get_session)) -> dict[str, Any]:
     """Alias path kept for configs that used the nested form."""
     return await _voice_handler(request, session)

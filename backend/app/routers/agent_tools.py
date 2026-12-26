@@ -12,7 +12,7 @@ import hmac
 import re
 from typing import Any
 
-from fastapi import APIRouter, Depends, Header, HTTPException, status
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, status
 from pydantic import BaseModel, Field, model_validator
 from sqlalchemy import text
 from sqlmodel import Session, select
@@ -56,6 +56,28 @@ def verify_tool_secret(
     provided = (x_kavachwa_secret or x_tool_secret or "").strip()
     if not hmac.compare_digest(provided.encode(), expected.encode()):
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid tool secret header")
+
+
+def verify_voice_webhook_secret(
+    x_kavachwa_secret: str | None = Header(default=None, alias="X-KavachWA-Secret"),
+    x_tool_secret: str | None = Header(default=None, alias="X-Tool-Secret"),
+    secret: str | None = Query(default=None),
+    token: str | None = Query(default=None),
+) -> None:
+    """Verify the Kipps Voice post-call webhook via header or URL query token.
+
+    Kipps Speech Settings only exposes a plain URL field with no custom HTTP header input,
+    so the voice webhook accepts ``?secret=<token>`` / ``?token=<token>`` in addition to
+    ``X-KavachWA-Secret`` / ``X-Tool-Secret`` headers.
+    """
+    expected = (settings.KIPPS_TOOL_SHARED_SECRET or "").strip()
+    if is_placeholder(expected):
+        if is_live_mode(settings):
+            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Tool secret required in live mode")
+        return
+    provided = (x_kavachwa_secret or x_tool_secret or secret or token or "").strip()
+    if not hmac.compare_digest(provided.encode(), expected.encode()):
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid voice webhook secret")
 
 
 router = APIRouter(prefix="/api/v1/tools", tags=["agent-tools"], dependencies=[Depends(verify_tool_secret)])

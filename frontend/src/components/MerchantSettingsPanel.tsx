@@ -156,26 +156,26 @@ export function MerchantSettingsPanel({
               Merchant settings
             </h2>
           </div>
-          <p className="text-[10.5px] text-[#94A3B8] mt-0.5">
+          <p className="text-[11px] text-[#94A3B8] mt-0.5">
             Merchant <code className="font-mono text-[#CBD5E1]">{merchantId}</code> · saves require{' '}
             <code className="font-mono text-[#CBD5E1]">X-Admin-Token</code> when enabled
           </p>
         </div>
         {saved?.updated_at && (
-          <span className="shrink-0 text-[10px] font-mono text-[#64748B] tabular-nums">
+          <span className="shrink-0 text-[11px] font-mono text-[#94A3B8] tabular-nums">
             Updated
           </span>
         )}
       </div>
 
       {loading ? (
-        <div className="rounded-lg border border-borderSubtle bg-[#0F172A]/80 px-3 py-6 text-center text-[11.5px] text-[#64748B]">
+        <div className="rounded-lg border border-borderSubtle bg-[#0F172A]/80 px-3 py-6 text-center text-xs text-[#94A3B8]">
           Loading settings…
         </div>
       ) : !form ? (
         <div
           role="alert"
-          className="rounded-lg border border-[#F43F5E]/35 bg-[#1F1218] px-3 py-3 flex items-center justify-between gap-3 text-[11.5px] text-[#FDA4AF]"
+          className="rounded-lg border border-[#F43F5E]/35 bg-[#1F1218] px-3 py-3 flex items-center justify-between gap-3 text-xs text-[#FDA4AF]"
         >
           <span>{error || 'Unable to load merchant settings.'}</span>
           <button
@@ -201,7 +201,7 @@ export function MerchantSettingsPanel({
                 onChange={(e) => updateField('upi_discount_inr', e.target.value)}
                 className={inputClass}
               />
-              <span className="text-[10px] text-[#64748B]">Code cap ₹150</span>
+              <span className="text-[11px] text-[#94A3B8]">Code cap ₹150</span>
             </div>
 
             <div className="flex flex-col gap-1">
@@ -216,7 +216,7 @@ export function MerchantSettingsPanel({
                 onChange={(e) => updateField('holdout_pct', e.target.value)}
                 className={inputClass}
               />
-              <span className="text-[10px] text-[#64748B]">0–50%</span>
+              <span className="text-[11px] text-[#94A3B8]">0–50%</span>
             </div>
 
             <div className="flex flex-col gap-1">
@@ -231,7 +231,7 @@ export function MerchantSettingsPanel({
                 onChange={(e) => updateField('hold_window_minutes', e.target.value)}
                 className={inputClass}
               />
-              <span className="text-[10px] text-[#64748B]">Pre-dispatch wait</span>
+              <span className="text-[11px] text-[#94A3B8]">Pre-dispatch wait</span>
             </div>
 
             <div className="flex flex-col gap-1">
@@ -280,7 +280,7 @@ export function MerchantSettingsPanel({
           {error && (
             <div
               role="alert"
-              className="rounded-lg border border-[#F43F5E]/35 bg-[#1F1218] px-3 py-2 text-[11.5px] text-[#FDA4AF]"
+              className="rounded-lg border border-[#F43F5E]/35 bg-[#1F1218] px-3 py-2 text-xs text-[#FDA4AF]"
             >
               {error}
             </div>
@@ -289,7 +289,7 @@ export function MerchantSettingsPanel({
           {successMsg && !error && (
             <div
               role="status"
-              className="inline-flex items-center gap-1.5 rounded-lg border border-[#10B981]/35 bg-[#0B1F19] px-3 py-2 text-[11.5px] text-[#6EE7B7]"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[#10B981]/35 bg-[#0B1F19] px-3 py-2 text-xs text-[#6EE7B7]"
             >
               <CheckCircle2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               <span>{successMsg}</span>
@@ -301,7 +301,7 @@ export function MerchantSettingsPanel({
               type="button"
               onClick={handleReset}
               disabled={saving}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-borderSubtle bg-[#162033] hover:bg-[#1E293B] disabled:opacity-50 px-2.5 py-1.5 text-[11.5px] font-medium text-[#CBD5E1] transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#38BDF8]"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-borderSubtle bg-[#162033] hover:bg-[#1E293B] disabled:opacity-50 px-2.5 py-1.5 text-xs font-medium text-[#CBD5E1] transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#38BDF8]"
             >
               <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
               Reset
@@ -309,7 +309,7 @@ export function MerchantSettingsPanel({
             <button
               type="submit"
               disabled={saving}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[#10B981] hover:bg-[#059669] disabled:opacity-50 px-3 py-1.5 text-[11.5px] font-semibold text-[#052E16] transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#F8FAFC]"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[#10B981] hover:bg-[#059669] disabled:opacity-50 px-3 py-1.5 text-xs font-semibold text-[#052E16] transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#F8FAFC]"
             >
               <Save className="h-3.5 w-3.5" aria-hidden="true" />
               {saving ? 'Saving…' : 'Save settings'}
